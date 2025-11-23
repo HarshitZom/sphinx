@@ -11,6 +11,7 @@
 
 import sys
 from collections import namedtuple
+from functools import wraps
 from unittest import TestCase, mock
 
 from sphinx.application import Sphinx
@@ -68,6 +69,31 @@ class SampleError(Exception):
 
 
 SampleNamedTuple = namedtuple('SampleNamedTuple', 'user_id block_type def_id')
+
+
+def simple_decorator(f):
+    """A simple decorator that uses functools.wraps."""
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        return f(*args, **kwargs)
+    return wrapper
+
+
+class SampleClassWithDecoratedInit:
+    """A sample class with decorated __init__ method."""
+
+    @simple_decorator
+    def __init__(self):
+        """Decorated __init__ method with docstring."""
+        pass
+
+
+class SampleClassWithDecoratedInitUndoc:
+    """A sample class with decorated __init__ method without docstring."""
+
+    @simple_decorator
+    def __init__(self):
+        pass
 
 
 class ProcessDocstringTest(TestCase):
@@ -205,3 +231,13 @@ class SkipMemberTest(TestCase):
     def test_module_special_undoc(self):
         self.assertSkip('module', '__special_undoc__', __special_undoc__, True,
                         'napoleon_include_special_with_doc')
+
+    def test_class_decorated_init_doc(self):
+        self.assertSkip('class', '__init__',
+                        SampleClassWithDecoratedInit.__init__, False,
+                        'napoleon_include_init_with_doc')
+
+    def test_class_decorated_init_undoc(self):
+        self.assertSkip('class', '__init__',
+                        SampleClassWithDecoratedInitUndoc.__init__, True,
+                        'napoleon_include_init_with_doc')

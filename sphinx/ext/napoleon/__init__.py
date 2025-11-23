@@ -13,6 +13,7 @@ from typing import Any, Dict, List
 from sphinx import __display_version__ as __version__
 from sphinx.application import Sphinx
 from sphinx.ext.napoleon.docstring import GoogleDocstring, NumpyDocstring
+from sphinx.util.inspect import unwrap_all
 
 
 class Config:
@@ -426,6 +427,10 @@ def _skip_member(app: Sphinx, what: str, name: str, obj: Any,
     if name != '__weakref__' and has_doc and is_member:
         cls_is_owner = False
         if what == 'class' or what == 'exception':
+            # Unwrap the object to get the original function if it's decorated
+            # This ensures we can access __globals__ correctly even for decorated methods
+            unwrapped_obj = unwrap_all(obj)
+
             qualname = getattr(obj, '__qualname__', '')
             cls_path, _, _ = qualname.rpartition('.')
             if cls_path:
@@ -434,11 +439,11 @@ def _skip_member(app: Sphinx, what: str, name: str, obj: Any,
                         import importlib
                         import functools
 
-                        mod = importlib.import_module(obj.__module__)
+                        mod = importlib.import_module(unwrapped_obj.__module__)
                         mod_path = cls_path.split('.')
                         cls = functools.reduce(getattr, mod_path, mod)
                     else:
-                        cls = obj.__globals__[cls_path]
+                        cls = unwrapped_obj.__globals__[cls_path]
                 except Exception:
                     cls_is_owner = False
                 else:
