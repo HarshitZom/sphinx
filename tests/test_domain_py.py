@@ -865,3 +865,35 @@ def test_warn_missing_reference(app, status, warning):
     assert 'index.rst:6: WARNING: undefined label: no-label' in warning.getvalue()
     assert ('index.rst:6: WARNING: Failed to create a cross reference. A title or caption not found: existing-label'
             in warning.getvalue())
+
+
+def test_type_field_xref_with_module_context(app):
+    """Test that :type: and :rtype: fields resolve names in module context.
+
+    This tests the fix for the bug where type fields would search globally
+    and produce ambiguous warnings, instead of searching in the current module
+    context like explicit xrefs do.
+    """
+    text = (".. py:class:: mod.A\n"
+            "\n"
+            ".. py:class:: mod.submod.A\n"
+            "\n"
+            ".. py:currentmodule:: mod.submod\n"
+            "\n"
+            ".. py:function:: f()\n"
+            "\n"
+            "   :param A a:\n"
+            "   :rtype: A\n")
+    doctree = restructuredtext.parse(app, text)
+
+    # Find the pending_xref nodes created by :param: and :rtype:
+    xrefs = list(doctree.traverse(pending_xref))
+
+    # Filter to get only the class xrefs (not the param name xrefs)
+    class_xrefs = [xref for xref in xrefs if xref.get('reftype') == 'class']
+
+    # Both xrefs should have the module context set to 'mod.submod'
+    assert len(class_xrefs) == 2
+    for xref in class_xrefs:
+        assert xref.get('py:module') == 'mod.submod'
+        assert xref.get('reftarget') == 'A'
