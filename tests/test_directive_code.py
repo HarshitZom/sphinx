@@ -280,6 +280,20 @@ def test_LiteralIncludeReader_tabwidth_dedent(testroot):
 
 
 @pytest.mark.xfail(os.name != 'posix', reason="Not working on windows")
+def test_LiteralIncludeReader_prepend_append_dedent(literal_inc_path):
+    # prepend/append with dedent
+    # The dedent should only affect the file content, not prepend/append
+    options = {'lines': '9-11', 'prepend': '      <plugin>', 'append': '      </plugin>', 'dedent': 4}
+    reader = LiteralIncludeReader(literal_inc_path, options, DUMMY_CONFIG)
+    content, lines = reader.read()
+    assert content == ("      <plugin>\n"
+                       "def baz():\n"
+                       "    pass\n"
+                       "\n"
+                       "      </plugin>\n")
+
+
+@pytest.mark.xfail(os.name != 'posix', reason="Not working on windows")
 def test_LiteralIncludeReader_diff(testroot, literal_inc_path):
     options = {'diff': testroot / 'literal-diff.inc'}
     reader = LiteralIncludeReader(literal_inc_path, options, DUMMY_CONFIG)
