@@ -208,6 +208,40 @@ def test_domain_py_find_obj(app, status, warning):
               ('roles', 'NestedParentA.NestedChildA.subchild_1', 'method', False))])
 
 
+def test_domain_py_find_obj_no_cross_class_matches():
+    """Test that instance variables don't link to unrelated module-level or class-level variables."""
+    from sphinx.domains.python import ObjectEntry
+
+    env = Mock(domaindata={})
+    domain = PythonDomain(env)
+
+    # Simulate having a module-level variable and a class attribute with same name
+    domain.objects['mymodule.somevar'] = ObjectEntry('doc1', 'id1', 'data', False)
+    domain.objects['mymodule.ClassA.somevar'] = ObjectEntry('doc2', 'id2', 'attribute', False)
+    domain.objects['mymodule.ClassB.somevar'] = ObjectEntry('doc3', 'id3', 'attribute', False)
+
+    # When searching from within ClassA with searchmode=1 (refspecific),
+    # we should get ClassA.somevar, not the module-level variable
+    matches = domain.find_obj(env, 'mymodule', 'ClassA', 'somevar', 'attr', searchmode=1)
+    assert len(matches) == 1
+    assert matches[0][0] == 'mymodule.ClassA.somevar'
+
+    # When searching from within ClassB with searchmode=1,
+    # we should get ClassB.somevar, not module-level or ClassA.somevar
+    matches = domain.find_obj(env, 'mymodule', 'ClassB', 'somevar', 'attr', searchmode=1)
+    assert len(matches) == 1
+    assert matches[0][0] == 'mymodule.ClassB.somevar'
+
+    # When fuzzy searching with a class context, module-level variables should be filtered out
+    domain.objects['pkg.modA.var'] = ObjectEntry('doc4', 'id4', 'data', False)
+    domain.objects['pkg.modA.Foo.var'] = ObjectEntry('doc5', 'id5', 'attribute', False)
+
+    # From within class Foo, fuzzy search should not match module-level var
+    matches = domain.find_obj(env, 'pkg.modA', 'Foo', 'var', 'attr', searchmode=1)
+    assert len(matches) == 1
+    assert matches[0][0] == 'pkg.modA.Foo.var'
+
+
 def test_get_full_qualified_name():
     env = Mock(domaindata={})
     domain = PythonDomain(env)

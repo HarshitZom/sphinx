@@ -1160,6 +1160,27 @@ class PythonDomain(Domain):
                         matches = [(oname, self.objects[oname]) for oname in self.objects
                                    if oname.endswith(searchname) and
                                    self.objects[oname].objtype in objtypes]
+                        # Filter out matches that are not in the same scope when we have context
+                        # For instance/class attributes, avoid matching module-level names
+                        if classname and matches:
+                            # We're inside a class, filter the matches
+                            filtered_matches = []
+                            for oname, obj in matches:
+                                # Calculate the scope of the match
+                                parts = oname.rsplit('.', 1)
+                                if len(parts) == 2:
+                                    match_scope = parts[0]
+                                    # Only accept matches that are within a class scope, not module-level
+                                    # Check if this is a class attribute by seeing if scope has more than one part
+                                    scope_parts = match_scope.split('.')
+                                    # If we're in a class, don't match module-level attributes
+                                    # A module-level attribute would be: module.name
+                                    # A class attribute would be: module.class.name or module.class.inner.name
+                                    if len(scope_parts) > 1 or match_scope == classname or \
+                                       match_scope.endswith('.' + classname):
+                                        filtered_matches.append((oname, obj))
+                            if filtered_matches:
+                                matches = filtered_matches
         else:
             # NOTE: searching for exact match, object type is not considered
             if name in self.objects:
