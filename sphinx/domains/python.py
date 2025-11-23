@@ -93,6 +93,15 @@ def _parse_annotation(annotation: str) -> List[Node]:
             return sum((unparse(e) for e in node.body), [])
         elif isinstance(node, ast.Name):
             return [nodes.Text(node.id)]
+        elif isinstance(node, ast.Constant):
+            # For Python 3.8+, None is represented as ast.Constant
+            if node.value is None:
+                return [nodes.Text("None")]
+            else:
+                return [nodes.Text(repr(node.value))]
+        elif hasattr(ast, 'NameConstant') and isinstance(node, ast.NameConstant):
+            # For Python 3.6-3.7, None is represented as ast.NameConstant
+            return [nodes.Text(repr(node.value))]
         elif isinstance(node, ast.Subscript):
             result = unparse(node.value)
             result.append(addnodes.desc_sig_punctuation('', '['))

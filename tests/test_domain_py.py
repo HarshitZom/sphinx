@@ -266,6 +266,9 @@ def test_parse_annotation():
                           [pending_xref, "int"],
                           [desc_sig_punctuation, "]"]))
 
+    doctree = _parse_annotation("None")
+    assert_node(doctree, ([pending_xref, "None"],))
+
 
 def test_pyfunction_signature(app):
     text = ".. py:function:: hello(name: str) -> str"
