@@ -11,6 +11,7 @@
 import abc
 import sys
 from importlib import import_module
+from typing import TypeVar
 
 import pytest
 
@@ -117,3 +118,17 @@ def test_mock_decorator():
     assert func.__doc__ == "docstring"
     assert Foo.meth.__doc__ == "docstring"
     assert Bar.__doc__ == "docstring"
+
+
+def test_mock_with_TypeVar():
+    """Test that _MockObject can handle TypeVar subscripting."""
+    mock = _MockObject()
+    T = TypeVar('T')
+
+    # This should not raise a TypeError when accessing generic types
+    # Simulates what happens when mocking generic-typed classes like Generic[T]
+    generic_attr = mock[T]
+    assert isinstance(generic_attr, _MockObject)
+
+    # Also test with string representation
+    assert repr(generic_attr) == '_MockObject.~T'
