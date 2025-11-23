@@ -1,4 +1,7 @@
 class Base(object):
+    #: Inherited class attribute with documentation
+    inheritedattr = 'base value'
+
     def inheritedmeth(self):
         """Inherited function."""
 
@@ -12,6 +15,9 @@ class Base(object):
 
 
 class Derived(Base):
+    #: Derived class attribute with documentation
+    derivedattr = 'derived value'
+
     def inheritedmeth(self):
         # no docstring here
         pass

@@ -650,6 +650,20 @@ def test_autodoc_inherited_members_None(app):
 
 
 @pytest.mark.sphinx('html', testroot='ext-autodoc')
+def test_autodoc_inherited_attributes(app):
+    """Test that inherited attributes with documentation are included."""
+    options = {"members": None,
+               "inherited-members": None}
+    actual = do_autodoc(app, 'class', 'target.inheritance.Derived', options)
+    # Check that both derived and inherited attributes are documented
+    assert '   .. py:attribute:: Derived.derivedattr' in actual
+    assert '   .. py:attribute:: Derived.inheritedattr' in actual
+    # Check that the documentation is included
+    assert '      Derived class attribute with documentation' in actual
+    assert '      Inherited class attribute with documentation' in actual
+
+
+@pytest.mark.sphinx('html', testroot='ext-autodoc')
 def test_autodoc_imported_members(app):
     options = {"members": None,
                "imported-members": None,

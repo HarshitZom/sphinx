@@ -606,6 +606,33 @@ class Documenter:
 
                     for i, line in enumerate(self.process_doc(docstrings)):
                         self.add_line(line, sourcename, i)
+                elif self.parent and inspect.isclass(self.parent):
+                    # Check base classes for inherited attribute documentation
+                    try:
+                        for cls in inspect.getmro(self.parent):
+                            if cls == self.parent:
+                                continue  # Already checked current class
+
+                            # Try to get analyzer for the base class
+                            try:
+                                base_analyzer = ModuleAnalyzer.for_module(cls.__module__)
+                                base_attr_docs = base_analyzer.find_attr_docs()
+                                qualname = safe_getattr(cls, '__qualname__', None)
+                                if qualname:
+                                    base_key = (qualname, self.objpath[-1])
+                                    if base_key in base_attr_docs:
+                                        no_docstring = True
+                                        # make a copy of docstring for attributes
+                                        docstrings = [list(base_attr_docs[base_key])]
+
+                                        for i, line in enumerate(self.process_doc(docstrings)):
+                                            self.add_line(line, sourcename, i)
+                                        break
+                            except PycodeError:
+                                # Could not get analyzer for base class
+                                pass
+                    except (AttributeError, TypeError):
+                        pass
 
         # add content from docstrings
         if not no_docstring:
@@ -679,6 +706,28 @@ class Documenter:
 
             return False
 
+        def has_attr_docs(membername: str, namespace: str, attr_docs: Dict) -> bool:
+            """Check if attribute has docs in current class or any base class."""
+            # First check current namespace
+            if (namespace, membername) in attr_docs:
+                return True
+
+            # For classes, also check base class namespaces for inherited attributes
+            if inspect.isclass(self.object) and self.objpath:
+                try:
+                    for cls in inspect.getmro(self.object):
+                        if cls == self.object:
+                            continue  # Already checked current class
+
+                        # Get the qualname for the base class
+                        qualname = safe_getattr(cls, '__qualname__', None)
+                        if qualname and (qualname, membername) in attr_docs:
+                            return True
+                except (AttributeError, TypeError):
+                    pass
+
+            return False
+
         ret = []
 
         # search for members in source code too
@@ -746,7 +795,7 @@ class Documenter:
                         keep = has_doc or self.options.undoc_members
                 else:
                     keep = False
-            elif (namespace, membername) in attr_docs:
+            elif has_attr_docs(membername, namespace, attr_docs):
                 if want_all and isprivate:
                     if self.options.private_members is None:
                         keep = False
