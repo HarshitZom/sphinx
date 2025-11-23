@@ -150,3 +150,27 @@ def test_ismock():
 
         assert ismock(mod2) is False
         assert ismock(mod2.Sphinx) is False
+
+
+def test_mock_qualname():
+    """Test that mock objects have correct __qualname__ for use in base classes."""
+    from sphinx.util.typing import restify
+
+    with mock(['sphinx.unknown']):
+        mod = import_module('sphinx.unknown')
+        mock_obj = mod.SomeClass
+
+        # Mock instance should have correct __qualname__
+        assert mock_obj.__qualname__ == 'SomeClass'
+
+        # When used as a base class, it should restify correctly
+        class Derived(mock_obj):
+            pass
+
+        # Test both __orig_bases__ (contains instance) and __bases__ (contains class)
+        if hasattr(Derived, '__orig_bases__'):
+            base_from_orig = Derived.__orig_bases__[0]
+            assert restify(base_from_orig) == ':py:class:`sphinx.unknown.SomeClass`'
+
+        base_from_bases = Derived.__bases__[0]
+        assert restify(base_from_bases) == ':py:class:`sphinx.unknown.SomeClass`'

@@ -40,7 +40,7 @@ class _MockObject:
         return super().__new__(cls)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        self.__qualname__ = ''
+        self.__qualname__ = type(self).__qualname__
 
     def __len__(self) -> int:
         return 0
