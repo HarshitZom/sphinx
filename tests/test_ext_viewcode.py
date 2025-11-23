@@ -102,3 +102,24 @@ def test_local_source_files(app, status, warning):
 
     assert result.count('href="_modules/not_a_package/submodule.html#not_a_package.submodule.Class3.class_attr"') == 1
     assert result.count('This is the class attribute class_attr') == 1
+
+
+@pytest.mark.sphinx('epub', testroot='ext-viewcode')
+def test_viewcode_epub_default(app, status, warning):
+    app.builder.build_all()
+
+    # no module pages should be generated when viewcode_enable_epub is False (default)
+    assert not (app.outdir / '_modules' / 'spam' / 'mod1.xhtml').exists()
+    assert not (app.outdir / '_modules' / 'spam' / 'mod2.xhtml').exists()
+    assert not (app.outdir / '_modules' / 'index.xhtml').exists()
+
+
+@pytest.mark.sphinx('epub', testroot='ext-viewcode',
+                    confoverrides={'viewcode_enable_epub': True}, freshenv=True)
+def test_viewcode_epub_enabled(app, status, warning):
+    app.builder.build_all()
+
+    # module pages should be generated when viewcode_enable_epub is True
+    assert (app.outdir / '_modules' / 'spam' / 'mod1.xhtml').exists()
+    assert (app.outdir / '_modules' / 'spam' / 'mod2.xhtml').exists()
+    assert (app.outdir / '_modules' / 'index.xhtml').exists()
