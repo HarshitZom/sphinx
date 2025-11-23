@@ -1033,6 +1033,70 @@ def test_info_field_list_var(app):
                 refdomain="py", reftype="class", reftarget="int", **{"py:class": "Class"})
 
 
+def test_info_field_list_with_union_types(app):
+    text = (".. py:module:: example\n"
+            ".. py:function:: foo(text, data)\n"
+            "\n"
+            "   :param text: a text parameter\n"
+            "   :type text: bytes | str\n"
+            "   :param int | str | None data: blah blah\n")
+    doctree = restructuredtext.parse(app, text)
+
+    # Check overall structure
+    assert_node(doctree, (nodes.target,
+                          addnodes.index,
+                          addnodes.index,
+                          [desc, ([desc_signature, ([desc_addname, "example."],
+                                                    [desc_name, "foo"],
+                                                    desc_parameterlist)],
+                                  [desc_content, nodes.field_list, nodes.field])]))
+
+    # Check field list
+    assert_node(doctree[3][1][0][0],
+                ([nodes.field_name, "Parameters"],
+                 [nodes.field_body, nodes.bullet_list, ([nodes.list_item, nodes.paragraph],
+                                                        [nodes.list_item, nodes.paragraph])]))
+
+    # :param text: + :type text: bytes | str
+    assert_node(doctree[3][1][0][0][1][0][0][0],
+                ([addnodes.literal_strong, "text"],
+                 " (",
+                 [pending_xref, addnodes.literal_emphasis, "bytes"],
+                 [addnodes.literal_emphasis, " | "],
+                 [pending_xref, addnodes.literal_emphasis, "str"],
+                 ")",
+                 " -- ",
+                 "a text parameter"))
+    assert_node(doctree[3][1][0][0][1][0][0][0][2], pending_xref,
+                refdomain="py", reftype="class", reftarget="bytes",
+                **{"py:module": "example"})
+    assert_node(doctree[3][1][0][0][1][0][0][0][4], pending_xref,
+                refdomain="py", reftype="class", reftarget="str",
+                **{"py:module": "example"})
+
+    # :param int | str | None data:
+    assert_node(doctree[3][1][0][0][1][0][1][0],
+                ([addnodes.literal_strong, "data"],
+                 " (",
+                 [pending_xref, addnodes.literal_emphasis, "int"],
+                 [addnodes.literal_emphasis, " | "],
+                 [pending_xref, addnodes.literal_emphasis, "str"],
+                 [addnodes.literal_emphasis, " | "],
+                 [pending_xref, addnodes.literal_emphasis, "None"],
+                 ")",
+                 " -- ",
+                 "blah blah"))
+    assert_node(doctree[3][1][0][0][1][0][1][0][2], pending_xref,
+                refdomain="py", reftype="class", reftarget="int",
+                **{"py:module": "example"})
+    assert_node(doctree[3][1][0][0][1][0][1][0][4], pending_xref,
+                refdomain="py", reftype="class", reftarget="str",
+                **{"py:module": "example"})
+    assert_node(doctree[3][1][0][0][1][0][1][0][6], pending_xref,
+                refdomain="py", reftype="obj", reftarget="None",
+                **{"py:module": "example"})
+
+
 @pytest.mark.sphinx(freshenv=True)
 def test_module_index(app):
     text = (".. py:module:: docutils\n"
