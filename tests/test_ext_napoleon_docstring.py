@@ -2237,6 +2237,93 @@ class TestNumpyDocstring:
             with warns(warning, match=error):
                 _token_type(token)
 
+    def test_parameters_with_multiple_names(self):
+        """Test comma-separated parameter names are split into individual entries."""
+        # Test case 1: Multiple parameters without "optional"
+        docstring = """\
+Parameters
+----------
+x1, x2 : array_like
+    Input arrays, description of `x1`, `x2`.
+"""
+        config = Config(napoleon_use_param=False)
+        actual = str(NumpyDocstring(docstring, config))
+        expected = """\
+:Parameters: * **x1** (*array_like*) -- Input arrays, description of `x1`, `x2`.
+             * **x2** (*array_like*) -- Input arrays, description of `x1`, `x2`.
+"""
+        assert expected == actual
+
+        # Test case 2: Multiple parameters with "optional"
+        docstring = """\
+Parameters
+----------
+x1, x2 : array_like, optional
+    Input arrays, description of `x1`, `x2`.
+"""
+        config = Config(napoleon_use_param=False)
+        actual = str(NumpyDocstring(docstring, config))
+        expected = """\
+:Parameters: * **x1** (*array_like*, *optional*) -- Input arrays, description of `x1`, `x2`.
+             * **x2** (*array_like*, *optional*) -- Input arrays, description of `x1`, `x2`.
+"""
+        assert expected == actual
+
+        # Test case 3: With napoleon_use_param=True
+        docstring = """\
+Parameters
+----------
+x1, x2 : array_like, optional
+    Input arrays.
+"""
+        config = Config(napoleon_use_param=True)
+        actual = str(NumpyDocstring(docstring, config))
+        expected = """\
+:param x1: Input arrays.
+:type x1: array_like, optional
+:param x2: Input arrays.
+:type x2: array_like, optional
+"""
+        assert expected == actual
+
+        # Test case 4: Mixed single and multiple parameters
+        docstring = """\
+Parameters
+----------
+x : float
+    Single parameter.
+y1, y2 : int
+    Multiple parameters.
+z : str
+    Another single parameter.
+"""
+        config = Config(napoleon_use_param=False)
+        actual = str(NumpyDocstring(docstring, config))
+        expected = """\
+:Parameters: * **x** (*float*) -- Single parameter.
+             * **y1** (*int*) -- Multiple parameters.
+             * **y2** (*int*) -- Multiple parameters.
+             * **z** (*str*) -- Another single parameter.
+"""
+        assert expected == actual
+
+        # Test case 5: Ensure *args, **kwargs are NOT split
+        docstring = """\
+Parameters
+----------
+x : float
+    Regular parameter.
+*args, **kwargs
+    Variable arguments.
+"""
+        config = Config(napoleon_use_param=False)
+        actual = str(NumpyDocstring(docstring, config))
+        expected = """\
+:Parameters: * **x** (*float*) -- Regular parameter.
+             * **\\*args, \\*\\*kwargs** -- Variable arguments.
+"""
+        assert expected == actual
+
     @pytest.mark.parametrize(
         ("name", "expected"),
         (

@@ -1080,6 +1080,8 @@ class NumpyDocstring(GoogleDocstring):
         return ":".join([filepath, "docstring of %s" % name])
 
     def _escape_args_and_kwargs(self, name: str) -> str:
+        # For comma-separated parameters (e.g., "x1, x2"), preserve the comma
+        # separation as they will be split into individual fields later in _consume_fields
         func = super()._escape_args_and_kwargs
 
         if ", " in name:
@@ -1108,6 +1110,29 @@ class NumpyDocstring(GoogleDocstring):
         _desc = self._dedent(self._consume_indented_block(indent))
         _desc = self.__class__(_desc, self._config).lines()
         return _name, _type, _desc
+
+    def _consume_fields(self, parse_type: bool = True, prefer_type: bool = False
+                        ) -> List[Tuple[str, str, List[str]]]:
+        self._consume_empty()
+        fields = []
+        while not self._is_section_break():
+            _name, _type, _desc = self._consume_field(parse_type, prefer_type)
+            if _name or _type or _desc:
+                # Split comma-separated parameter names into individual fields
+                # This handles NumPy-style: "x1, x2 : array_like"
+                # But do NOT split if the parameters contain *args or **kwargs,
+                # as those should remain together (e.g., "*args, **kwargs")
+                if (_name and ', ' in _name and
+                    not _name.startswith(r'\*')):
+                    # The _escape_args_and_kwargs in _consume_field has already processed
+                    # the comma-separated names, but we need to split them into separate
+                    # parameter entries
+                    names = [n.strip() for n in _name.split(', ')]
+                    for name in names:
+                        fields.append((name, _type, _desc,))
+                else:
+                    fields.append((_name, _type, _desc,))
+        return fields
 
     def _consume_returns_section(self) -> List[Tuple[str, str, List[str]]]:
         return self._consume_fields(prefer_type=True)
