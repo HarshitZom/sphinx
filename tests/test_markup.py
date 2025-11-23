@@ -267,6 +267,60 @@ def get_verifier(verify, verify_re):
         '\\sphinxkeyboard{\\sphinxupquote{M\\sphinxhyphen{}x  M\\sphinxhyphen{}s}}',
     ),
     (
+        # kbd role with standalone minus key (issue #3164)
+        'verify',
+        ':kbd:`-`',
+        '<p><kbd class="kbd docutils literal notranslate">-</kbd></p>',
+        '\\sphinxkeyboard{\\sphinxupquote{\\sphinxhyphen{}}}',
+    ),
+    (
+        # kbd role with standalone plus key (issue #3164)
+        'verify',
+        ':kbd:`+`',
+        '<p><kbd class="kbd docutils literal notranslate">+</kbd></p>',
+        '\\sphinxkeyboard{\\sphinxupquote{+}}',
+    ),
+    (
+        # kbd role with standalone caret key (issue #3164)
+        'verify',
+        ':kbd:`^`',
+        '<p><kbd class="kbd docutils literal notranslate">^</kbd></p>',
+        '\\sphinxkeyboard{\\sphinxupquote{\\sphinxcircumflex{}}}',
+    ),
+    (
+        # kbd role with compound key ending in plus (issue #3164)
+        'verify',
+        ':kbd:`Shift-+`',
+        ('<p><kbd class="kbd docutils literal notranslate">'
+         '<kbd class="kbd docutils literal notranslate">Shift</kbd>'
+         '-'
+         '<kbd class="kbd docutils literal notranslate">+</kbd>'
+         '</kbd></p>'),
+        '\\sphinxkeyboard{\\sphinxupquote{Shift\\sphinxhyphen{}+}}',
+    ),
+    (
+        # kbd role with compound key ending in minus (issue #3164)
+        'verify',
+        ':kbd:`Ctrl--`',
+        ('<p><kbd class="kbd docutils literal notranslate">'
+         '<kbd class="kbd docutils literal notranslate">Ctrl</kbd>'
+         '-'
+         '<kbd class="kbd docutils literal notranslate">-</kbd>'
+         '</kbd></p>'),
+        '\\sphinxkeyboard{\\sphinxupquote{Ctrl\\sphinxhyphen{}\\sphinxhyphen{}}}',
+    ),
+    (
+        # kbd role with compound key ending in caret (issue #3164)
+        'verify',
+        ':kbd:`Alt-^`',
+        ('<p><kbd class="kbd docutils literal notranslate">'
+         '<kbd class="kbd docutils literal notranslate">Alt</kbd>'
+         '-'
+         '<kbd class="kbd docutils literal notranslate">^</kbd>'
+         '</kbd></p>'),
+        '\\sphinxkeyboard{\\sphinxupquote{Alt\\sphinxhyphen{}\\sphinxcircumflex{}}}',
+    ),
+    (
         # non-interpolation of dashes in option role
         'verify_re',
         ':option:`--with-option`',
