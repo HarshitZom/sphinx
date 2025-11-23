@@ -882,6 +882,25 @@ class ASTCharLiteral(ASTLiteral):
         signode.append(nodes.Text(txt, txt))
 
 
+class ASTUserDefinedLiteral(ASTLiteral):
+    def __init__(self, literal: ASTLiteral, suffix: str) -> None:
+        self.literal = literal
+        self.suffix = suffix
+
+    def _stringify(self, transform: StringifyTransform) -> str:
+        return str(self.literal) + self.suffix
+
+    def get_id(self, version: int) -> str:
+        # mangle as literal operator call
+        # the length of the suffix is not encoded
+        return 'clL_Z' + 'li' + str(len(self.suffix)) + self.suffix + 'E' + self.literal.get_id(version) + 'E'
+
+    def describe_signature(self, signode: TextElement, mode: str,
+                           env: "BuildEnvironment", symbol: "Symbol") -> None:
+        txt = str(self)
+        signode.append(nodes.Text(txt, txt))
+
+
 class ASTThisLiteral(ASTExpression):
     def _stringify(self, transform: StringifyTransform) -> str:
         return "this"
@@ -4658,31 +4677,109 @@ class DefinitionParser(BaseParser):
             return ASTBooleanLiteral(True)
         if self.skip_word('false'):
             return ASTBooleanLiteral(False)
+
+        # Try to parse numeric literals with optional UDL suffix
         for regex in [float_literal_re, binary_literal_re, hex_literal_re,
                       integer_literal_re, octal_literal_re]:
             pos = self.pos
             if self.match(regex):
                 while self.current_char in 'uUlLfF':
                     self.pos += 1
-                return ASTNumberLiteral(self.definition[pos:self.pos])
+                lit = ASTNumberLiteral(self.definition[pos:self.pos])
 
+                # Check for user-defined literal suffix
+                if self.current_char == '_' or (self.current_char is not None and
+                                                 self.current_char.isalpha()):
+                    suffix_pos = self.pos
+                    # UDL suffix must start with _ or be a reserved suffix
+                    if self.current_char == '_':
+                        self.pos += 1
+                        if self.current_char is not None and (self.current_char.isalpha() or
+                                                               self.current_char == '_'):
+                            while (self.current_char is not None and
+                                   (self.current_char.isalnum() or self.current_char == '_')):
+                                self.pos += 1
+                            suffix = self.definition[suffix_pos:self.pos]
+                            return ASTUserDefinedLiteral(lit, suffix)
+                        else:
+                            # Just underscore alone, not a valid UDL suffix
+                            self.pos = suffix_pos
+                    else:
+                        # Reserved literal operator suffixes (without underscore)
+                        # These are reserved for standard library but we should still parse them
+                        while (self.current_char is not None and
+                               (self.current_char.isalnum() or self.current_char == '_')):
+                            self.pos += 1
+                        suffix = self.definition[suffix_pos:self.pos]
+                        return ASTUserDefinedLiteral(lit, suffix)
+
+                return lit
+
+        # Try to parse string literals with optional UDL suffix
         string = self._parse_string()
         if string is not None:
-            return ASTStringLiteral(string)
+            lit = ASTStringLiteral(string)
+
+            # Check for user-defined literal suffix
+            if self.current_char == '_' or (self.current_char is not None and
+                                             self.current_char.isalpha()):
+                suffix_pos = self.pos
+                if self.current_char == '_':
+                    self.pos += 1
+                    if self.current_char is not None and (self.current_char.isalpha() or
+                                                           self.current_char == '_'):
+                        while (self.current_char is not None and
+                               (self.current_char.isalnum() or self.current_char == '_')):
+                            self.pos += 1
+                        suffix = self.definition[suffix_pos:self.pos]
+                        return ASTUserDefinedLiteral(lit, suffix)
+                    else:
+                        self.pos = suffix_pos
+                else:
+                    while (self.current_char is not None and
+                           (self.current_char.isalnum() or self.current_char == '_')):
+                        self.pos += 1
+                    suffix = self.definition[suffix_pos:self.pos]
+                    return ASTUserDefinedLiteral(lit, suffix)
+
+            return lit
 
         # character-literal
         if self.match(char_literal_re):
             prefix = self.last_match.group(1)  # may be None when no prefix
             data = self.last_match.group(2)
             try:
-                return ASTCharLiteral(prefix, data)
+                lit = ASTCharLiteral(prefix, data)
+
+                # Check for user-defined literal suffix
+                if self.current_char == '_' or (self.current_char is not None and
+                                                 self.current_char.isalpha()):
+                    suffix_pos = self.pos
+                    if self.current_char == '_':
+                        self.pos += 1
+                        if self.current_char is not None and (self.current_char.isalpha() or
+                                                               self.current_char == '_'):
+                            while (self.current_char is not None and
+                                   (self.current_char.isalnum() or self.current_char == '_')):
+                                self.pos += 1
+                            suffix = self.definition[suffix_pos:self.pos]
+                            return ASTUserDefinedLiteral(lit, suffix)
+                        else:
+                            self.pos = suffix_pos
+                    else:
+                        while (self.current_char is not None and
+                               (self.current_char.isalnum() or self.current_char == '_')):
+                            self.pos += 1
+                        suffix = self.definition[suffix_pos:self.pos]
+                        return ASTUserDefinedLiteral(lit, suffix)
+
+                return lit
             except UnicodeDecodeError as e:
                 self.fail("Can not handle character literal. Internal error was: %s" % e)
             except UnsupportedMultiCharacterCharLiteral:
                 self.fail("Can not handle character literal"
                           " resulting in multiple decoded characters.")
 
-        # TODO: user-defined lit
         return None
 
     def _parse_fold_or_paren_expression(self) -> ASTExpression:

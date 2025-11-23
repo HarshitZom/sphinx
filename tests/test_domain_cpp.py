@@ -176,7 +176,44 @@ def test_expressions():
         exprCheck(p + "'\\U0001f34c'", t + "127820")
         exprCheck(p + "'\\U0001F34C'", t + "127820")
 
-    # TODO: user-defined lit
+    # user-defined literals
+    # integer UDLs
+    exprCheck('42_km', 'clL_Zli3_kmEL42EE')
+    exprCheck('0x15_foo', 'clL_Zli4_fooEL0x15EE')
+    exprCheck('0b101_bar', 'clL_Zli4_barEL0b101EE')
+    exprCheck('0123_baz', 'clL_Zli4_bazEL0123EE')
+    exprCheck('100u_test', 'clL_Zli5_testEL100uEE')
+    exprCheck('200l_unit', 'clL_Zli5_unitEL200lEE')
+    exprCheck('300ul_m', 'clL_Zli2_mEL300ulEE')
+    exprCheck('400ll_s', 'clL_Zli2_sEL400llEE')
+    exprCheck('500ull_kg', 'clL_Zli3_kgEL500ullEE')
+
+    # floating-point UDLs
+    exprCheck('3.14_pi', 'clL_Zli3_piEL3.14EE')
+    exprCheck('2.5e3_exp', 'clL_Zli4_expEL2.5e3EE')
+    exprCheck('1.5e+10_large', 'clL_Zli6_largeEL1.5e+10EE')
+    exprCheck('0.5e-5_small', 'clL_Zli6_smallEL0.5e-5EE')
+    exprCheck('6.02e23f_mol', 'clL_Zli4_molEL6.02e23fEE')
+    exprCheck('2.7l_e', 'clL_Zli2_eEL2.7lEE')
+    exprCheck('0xA.Bp1_hex', 'clL_Zli4_hexEL0xA.Bp1EE')
+
+    # string UDLs
+    exprCheck('"hello"_s', 'clL_Zli2_sELA5_KcEE')
+    exprCheck('"world"_str', 'clL_Zli4_strELA5_KcEE')
+
+    # character UDLs
+    exprCheck("'x'_c", 'clL_Zli2_cEc120EE')
+    exprCheck("u8'y'_utf8", 'clL_Zli5_utf8Ec121EE')
+    exprCheck("u'z'_u16", 'clL_Zli4_u16EDs122EE')
+    exprCheck("U'w'_u32", 'clL_Zli4_u32EDi119EE')
+    exprCheck("L'v'_wide", 'clL_Zli5_wideEw118EE')
+
+    # reserved suffixes (without underscore) - for standard library
+    exprCheck('123s', 'clL_Zli1sEL123EE')
+    exprCheck('456ms', 'clL_Zli2msEL456EE')
+    exprCheck('3.14i', 'clL_Zli1iEL3.14EE')
+
+    # fold expressions
     exprCheck('(... + Ns)', '(... + Ns)', id4='flpl2Ns')
     exprCheck('(Ns + ...)', '(Ns + ...)', id4='frpl2Ns')
     exprCheck('(Ns + ... + 0)', '(Ns + ... + 0)', id4='fLpl2NsL0E')
@@ -611,6 +648,29 @@ def test_operators():
     check('function', 'void operator->()', {1: "pointer-operator", 2: "ptv"})
     check('function', 'void operator()()', {1: "call-operator", 2: "clv"})
     check('function', 'void operator[]()', {1: "subscript-operator", 2: "ixv"})
+
+
+def test_user_defined_literals():
+    """Test parsing of C++ user-defined literals in various contexts."""
+    # Test the exact case from the bug report
+    check('member', 'constexpr auto planck_constant = 6.62607015e-34q_J * 1q_s',
+          {2: '15planck_constant'})
+
+    # Test UDLs in function parameters
+    check('function', 'void f(int x = 42_km)', {2: '1fi'})
+
+    # Test UDLs in variable declarations
+    check('member', 'static constexpr auto length = 100_m', {2: '6length'})
+    check('member', 'const auto pi = 3.14159_rad', {2: '2pi'})
+
+    # Test different UDL types
+    check('member', 'auto time = 5.5_s', {2: '4time'})
+    check('member', 'auto freq = 440.0_Hz', {2: '4freq'})
+    check('member', 'auto name = "test"_str', {2: '4name'})
+
+    # Test reserved suffixes (C++ standard library)
+    check('member', 'auto duration = 100ms', {2: '8duration'})
+    check('member', 'auto time_sec = 30s', {2: '8time_sec'})
 
 
 def test_class_definitions():
