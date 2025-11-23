@@ -1798,8 +1798,19 @@ class GenericAliasMixin(DataDocumenterMixinBase):
 
     def update_content(self, more_content: StringList) -> None:
         if inspect.isgenericalias(self.object):
-            more_content.append(_('alias of %s') % restify(self.object), '')
-            more_content.append('', '')
+            # Check if the object has a docstring or docstring-comment
+            doc = self.get_doc()
+            if doc:
+                # If there's a docstring, check if it has actual content
+                has_content = any(line.strip() for lines in doc for line in lines)
+                if not has_content:
+                    # Empty docstring, show the "alias of" message
+                    more_content.append(_('alias of %s') % restify(self.object), '')
+                    more_content.append('', '')
+            else:
+                # No docstring at all, show the "alias of" message
+                more_content.append(_('alias of %s') % restify(self.object), '')
+                more_content.append('', '')
 
         super().update_content(more_content)
 
@@ -1814,11 +1825,42 @@ class NewTypeMixin(DataDocumenterMixinBase):
         return (inspect.isNewType(self.object) or
                 super().should_suppress_directive_header())
 
+    def get_doc(self, ignore: int = None) -> Optional[List[List[str]]]:
+        if ignore is not None:
+            warnings.warn("The 'ignore' argument to autodoc.%s.get_doc() is deprecated."
+                          % self.__class__.__name__,
+                          RemovedInSphinx50Warning, stacklevel=2)
+
+        if inspect.isNewType(self.object):
+            # Check if the docstring is the default NewType docstring
+            from typing import NewType as NewTypeCallable
+            if self.object.__doc__ == NewTypeCallable.__doc__:
+                # Return empty list to indicate no user-provided docstring
+                # (the default NewType docstring should not be shown)
+                return []
+            else:
+                # Has a custom docstring, use it
+                return super().get_doc()  # type: ignore
+        else:
+            return super().get_doc()  # type: ignore
+
     def update_content(self, more_content: StringList) -> None:
         if inspect.isNewType(self.object):
-            supertype = restify(self.object.__supertype__)
-            more_content.append(_('alias of %s') % supertype, '')
-            more_content.append('', '')
+            # Check if the object has a docstring or docstring-comment
+            doc = self.get_doc()
+            if doc:
+                # If there's a docstring, check if it has actual content
+                has_content = any(line.strip() for lines in doc for line in lines)
+                if not has_content:
+                    # Empty docstring, show the "alias of" message
+                    supertype = restify(self.object.__supertype__)
+                    more_content.append(_('alias of %s') % supertype, '')
+                    more_content.append('', '')
+            else:
+                # No docstring at all, show the "alias of" message
+                supertype = restify(self.object.__supertype__)
+                more_content.append(_('alias of %s') % supertype, '')
+                more_content.append('', '')
 
         super().update_content(more_content)
 
@@ -2035,6 +2077,20 @@ class NewTypeDataDocumenter(DataDocumenter):
     def can_document_member(cls, member: Any, membername: str, isattr: bool, parent: Any
                             ) -> bool:
         return inspect.isNewType(member) and isattr
+
+    def get_doc(self, ignore: int = None) -> Optional[List[List[str]]]:
+        """Override get_doc to filter out the default NewType docstring."""
+        doc = super().get_doc(ignore)
+
+        # Check if the retrieved docstring is the default NewType docstring
+        if doc and len(doc) == 1:
+            from typing import NewType as NewTypeCallable
+            docstring_text = '\n'.join(doc[0])
+            if docstring_text == NewTypeCallable.__doc__:
+                # This is the default NewType docstring, don't show it
+                return []
+
+        return doc
 
 
 class MethodDocumenter(DocstringSignatureMixin, ClassLevelDocumenter):  # type: ignore

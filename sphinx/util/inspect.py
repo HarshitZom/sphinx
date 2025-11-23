@@ -211,12 +211,21 @@ def getslots(obj: Any) -> Optional[Dict]:
 
 def isNewType(obj: Any) -> bool:
     """Check the if object is a kind of NewType."""
+    # Python 3.10+ uses typing.NewType class
+    try:
+        # Check if obj is an instance of typing.NewType class
+        if type(obj).__name__ == 'NewType' and type(obj).__module__ == 'typing':
+            return True
+    except AttributeError:
+        pass
+
+    # Python 3.9 and earlier: NewType returns a function
     __module__ = safe_getattr(obj, '__module__', None)
     __qualname__ = safe_getattr(obj, '__qualname__', None)
     if __module__ == 'typing' and __qualname__ == 'NewType.<locals>.new_type':
         return True
-    else:
-        return False
+
+    return False
 
 
 def isenumclass(x: Any) -> bool:

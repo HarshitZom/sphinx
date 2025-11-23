@@ -89,6 +89,8 @@ def test_autodata_GenericAlias(app):
             '',
         ]
     else:
+        # When a GenericAlias has a docstring, it should only show the docstring
+        # and not the "alias of" message
         assert list(actual) == [
             '',
             '.. py:data:: T',
@@ -96,14 +98,29 @@ def test_autodata_GenericAlias(app):
             '',
             '   A list of int',
             '',
-            '   alias of :class:`~typing.List`\\ [:class:`int`]',
-            '',
         ]
+
+
+@pytest.mark.skipif(sys.version_info < (3, 7), reason='python 3.7+ is required.')
+@pytest.mark.sphinx('html', testroot='ext-autodoc')
+def test_autodata_GenericAlias_no_docstring(app):
+    """Test that GenericAlias without a docstring shows 'alias of' message."""
+    actual = do_autodoc(app, 'data', 'target.genericalias.C')
+    assert list(actual) == [
+        '',
+        '.. py:data:: C',
+        '   :module: target.genericalias',
+        '',
+        '   alias of :class:`~typing.Callable`\\ [[:class:`int`], :obj:`None`]',
+        '',
+    ]
 
 
 @pytest.mark.sphinx('html', testroot='ext-autodoc')
 def test_autodata_NewType(app):
+    # NewType with a docstring should only show the docstring, not the "alias of" message
     actual = do_autodoc(app, 'data', 'target.typevar.T6')
+    # NewType directive header is suppressed, so no :value: is shown
     assert list(actual) == [
         '',
         '.. py:data:: T6',
@@ -111,7 +128,20 @@ def test_autodata_NewType(app):
         '',
         '   T6',
         '',
-        '   alias of :class:`int`',
+    ]
+
+
+@pytest.mark.sphinx('html', testroot='ext-autodoc')
+def test_autodata_NewType_no_docstring(app):
+    """Test that NewType without a docstring shows 'alias of' message."""
+    actual = do_autodoc(app, 'data', 'target.typevar.T8')
+    # NewType directive header is suppressed, so no :value: is shown
+    assert list(actual) == [
+        '',
+        '.. py:data:: T8',
+        '   :module: target.typevar',
+        '',
+        '   alias of :class:`str`',
         '',
     ]
 
@@ -153,5 +183,79 @@ def test_autodata_hide_value(app):
         '   :module: target.hide_value',
         '',
         '   :meta hide-value:',
+        '',
+    ]
+
+
+@pytest.mark.skipif(sys.version_info < (3, 7), reason='python 3.7+ is required.')
+@pytest.mark.sphinx('html', testroot='ext-autodoc')
+def test_autodata_GenericAlias_with_docstring(app):
+    """Test that type aliases with docstrings don't show 'alias of' message."""
+    actual = do_autodoc(app, 'data', 'target.type_alias_docstrings.ScaffoldOpts')
+    assert list(actual) == [
+        '',
+        '.. py:data:: ScaffoldOpts',
+        '   :module: target.type_alias_docstrings',
+        '',
+        "   Dictionary with PyScaffold's options, see ``pyscaffold.api.create_project``.",
+        '   Should be treated as immutable (if required, copy before changing).',
+        '',
+        '   Please notice some behaviours given by the options **SHOULD** be observed. For example,',
+        '   files should be overwritten when the **force** option is ``True``. Similarly when',
+        '   **pretend** is ``True``, no operation should be really performed, but any action should',
+        '   be logged as if realized.',
+        '',
+    ]
+
+    actual = do_autodoc(app, 'data', 'target.type_alias_docstrings.FileContents')
+    assert list(actual) == [
+        '',
+        '.. py:data:: FileContents',
+        '   :module: target.type_alias_docstrings',
+        '',
+        '   When the file content is ``None``, the file should not be written to',
+        '   disk (empty files are represented by an empty string ``""`` as content).',
+        '',
+    ]
+
+    actual = do_autodoc(app, 'data', 'target.type_alias_docstrings.FileOp')
+    assert list(actual) == [
+        '',
+        '.. py:data:: FileOp',
+        '   :module: target.type_alias_docstrings',
+        '',
+        '   Signature of functions considered file operations::',
+        '',
+        '       Callable[[Path, FileContents, ScaffoldOpts], Union[Path, None]]',
+        '',
+        '   - **path** (:obj:`pathlib.Path`): file path potentially to be written to/changed',
+        '     in the disk.',
+        '   - **contents** (:obj:`FileContents`): usually a string that represents a text content',
+        '     of the file. :obj:`None` indicates the file should not be written.',
+        '   - **opts** (:obj:`ScaffoldOpts`): a dict with PyScaffold\'s options.',
+        '',
+        '   If the file is written (or more generally changed, such as new access permissions),',
+        '   by convention they should return the :obj:`file path <pathlib.Path>`.',
+        '   If no file was touched, :obj:`None` should be returned. Please notice a **FileOp**',
+        '   might return :obj:`None` if a pre-existing file in the disk is not modified.',
+        '',
+        '   .. note::',
+        '       A **FileOp** usually has side effects (e.g. write a file to the disk), see',
+        '       :obj:`FileFileContents` and :obj:`ScaffoldOpts` for other conventions.',
+        '',
+    ]
+
+
+@pytest.mark.skipif(sys.version_info < (3, 7), reason='python 3.7+ is required.')
+@pytest.mark.sphinx('html', testroot='ext-autodoc')
+def test_autodata_GenericAlias_without_docstring(app):
+    """Test that type aliases without docstrings still show 'alias of' message."""
+    actual = do_autodoc(app, 'data', 'target.type_alias_docstrings.SimpleAlias')
+    assert list(actual) == [
+        '',
+        '.. py:data:: SimpleAlias',
+        '   :module: target.type_alias_docstrings',
+        '',
+        '   alias of :class:`~typing.Dict`\\ [:class:`str`, :class:`int`]',
         '',
     ]

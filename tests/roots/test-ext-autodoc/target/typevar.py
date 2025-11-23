@@ -20,6 +20,8 @@ T6 = NewType("T6", int)
 #: T7
 T7 = TypeVar("T7", bound=int)
 
+T8 = NewType("T8", str)  # A NewType not having doc comment
+
 
 class Class:
     #: T1
