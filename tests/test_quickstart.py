@@ -250,3 +250,21 @@ def test_extensions(tempdir):
     ns = {}
     exec(conffile.read_text(), ns)
     assert ns['extensions'] == ['foo', 'bar', 'baz']
+
+
+def test_quickstart_exits_when_existing_confpy(tempdir):
+    # Create a conf.py file to simulate an existing Sphinx project
+    conffile = tempdir / 'conf.py'
+    conffile.write_text('')
+
+    # When the user presses Enter (empty string) at the prompt,
+    # sphinx-quickstart should exit with code 1
+    answers = {
+        'Please enter a new root path': '',
+    }
+    qs.term_input = mock_input(answers)
+
+    with pytest.raises(SystemExit) as exc_info:
+        qs.main([str(tempdir)])
+
+    assert exc_info.value.code == 1
