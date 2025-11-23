@@ -382,3 +382,33 @@ def test_connect_to_selfsigned_nonexistent_cert_file(app):
         "uri": "https://localhost:7777/",
         "info": "Could not find a suitable TLS CA certificate bundle, invalid path: does/not/exist",
     }
+
+
+class InfiniteRedirectOnHeadHandler(http.server.BaseHTTPRequestHandler):
+    """Handler that creates a redirect loop on HEAD but works with GET."""
+
+    def do_HEAD(self):
+        # Simulate infinite redirect loop on HEAD requests
+        self.send_response(302, "Found")
+        self.send_header("Location", "http://localhost:7777/")
+        self.end_headers()
+
+    def do_GET(self):
+        # GET requests work fine
+        self.send_response(200, "OK")
+        self.end_headers()
+        self.wfile.write(b"ok\n")
+
+    def log_date_time_string(self):
+        """Strip date and time from logged messages for assertions."""
+        return ""
+
+
+@pytest.mark.sphinx('linkcheck', testroot='linkcheck-localserver', freshenv=True)
+def test_too_many_redirects_on_head(app, capsys):
+    with http_server(InfiniteRedirectOnHeadHandler):
+        app.builder.build_all()
+    stdout, stderr = capsys.readouterr()
+    content = (app.outdir / 'output.txt').read_text()
+    # Should succeed with GET even though HEAD fails with TooManyRedirects
+    assert content == ""
