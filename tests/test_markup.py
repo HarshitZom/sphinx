@@ -541,6 +541,33 @@ def test_rst_prolog(app, status, warning):
     assert not md.rawsource.endswith('*Good-bye world*.\n')
 
 
+@pytest.mark.sphinx('html', testroot='prolog-domain-in-title')
+def test_rst_prolog_with_domain_in_title(app, status, warning):
+    """Test that domain directives in titles work correctly with rst_prolog.
+
+    Regression test for: https://github.com/sphinx-doc/sphinx/issues/xxxxx
+    When rst_prolog is set, documents with domain directives like :mod:`package`
+    in their first heading should still render and appear in toctrees correctly.
+    """
+    app.builder.build_all()
+
+    # Verify that the document title was extracted correctly
+    title = app.env.titles['mypackage']
+    assert title is not None
+    # The title should contain 'mypackage2'
+    assert 'mypackage2' in title.astext()
+
+    # Verify that the document appears in the toctree
+    toc = app.env.tocs['index']
+    assert toc is not None
+    # The toctree should have an entry for 'mypackage'
+    assert len(toc.children) > 0
+
+    # Verify the HTML was built correctly and contains the title
+    content = (app.outdir / 'mypackage.html').read_text(encoding='utf-8')
+    assert 'mypackage2' in content
+
+
 @pytest.mark.sphinx('dummy', testroot='keep_warnings')
 def test_keep_warnings_is_True(app, status, warning):
     app.builder.build_all()

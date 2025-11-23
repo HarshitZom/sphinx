@@ -25,7 +25,10 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-docinfo_re = re.compile(':\\w+:.*?')
+# Docinfo pattern: matches field list syntax `:field: value` or `:field:` (value on next line)
+# Must have whitespace or end-of-line after the second colon to distinguish from inline roles
+# like :mod:`package` which would have a backtick instead
+docinfo_re = re.compile(r':\w+:(\s|$)')
 symbols_re = re.compile(r'([!-\-/:-@\[-`{-~])')  # symbols without dot(0x2e)
 SECTIONING_CHARS = ['=', '-', '~']
 

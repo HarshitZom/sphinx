@@ -78,6 +78,27 @@ def test_prepend_prolog_without_CR(app):
                                       ('dummy.rst', 1, 'Sphinx is a document generator')]
 
 
+def test_prepend_prolog_with_roles_in_sections(app):
+    # Regression test for issue where domain directives at the start of a line
+    # (like :mod:`package` in a section title) were incorrectly treated as docinfo
+    prolog = 'this is rst_prolog\nhello reST!'
+    content = StringList([':mod:`mypackage2`',
+                          '=================',
+                          '',
+                          'Content'],
+                         'dummy.rst')
+    prepend_prolog(content, prolog)
+
+    # The prolog should be inserted at the beginning, not after the :mod: line
+    assert list(content.xitems()) == [('<rst_prolog>', 0, 'this is rst_prolog'),
+                                      ('<rst_prolog>', 1, 'hello reST!'),
+                                      ('<generated>', 0, ''),
+                                      ('dummy.rst', 0, ':mod:`mypackage2`'),
+                                      ('dummy.rst', 1, '================='),
+                                      ('dummy.rst', 2, ''),
+                                      ('dummy.rst', 3, 'Content')]
+
+
 def test_textwidth():
     assert textwidth('Hello') == 5
     assert textwidth('русский язык') == 12
