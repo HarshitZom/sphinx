@@ -184,3 +184,47 @@ def test_build_single_pot(app):
          'msgid "Generated section".*'),
         result,
         flags=re.S)
+
+
+def test_gettext_no_duplicate_locations():
+    """Test that duplicate locations are removed from message catalogs.
+
+    Regression test for GitHub issue where the same location appeared
+    multiple times for a single message, e.g.:
+    #: ../../manual/modeling/hair.rst:0
+    #: ../../manual/modeling/hair.rst:0
+    #: ../../manual/modeling/hair.rst:0
+    """
+    from sphinx.builders.gettext import Catalog, MsgOrigin
+
+    catalog = Catalog()
+    msg = 'Type'
+
+    # Simulate the same message being added from the same location multiple times
+    origin1 = MsgOrigin('manual/modeling/hair.rst', 0)
+    origin2 = MsgOrigin('manual/modeling/hair.rst', 0)
+    origin3 = MsgOrigin('manual/modeling/hair.rst', 0)
+    origin4 = MsgOrigin('manual/modeling/metas/properties.rst', 92)
+
+    catalog.add(msg, origin1)
+    catalog.add(msg, origin2)
+    catalog.add(msg, origin3)
+    catalog.add(msg, origin4)
+
+    # Get the message from the catalog
+    messages = list(catalog)
+    assert len(messages) == 1
+
+    message = messages[0]
+    assert message.text == 'Type'
+
+    # Check that locations are deduplicated - should only have 2 unique locations
+    assert len(message.locations) == 2, \
+        f"Expected 2 unique locations, but got {len(message.locations)}"
+
+    # Verify the locations are correct and in order of first occurrence
+    assert message.locations[0] == ('manual/modeling/hair.rst', 0)
+    assert message.locations[1] == ('manual/modeling/metas/properties.rst', 92)
+
+    # Verify UUIDs match deduplicated locations
+    assert len(message.uuids) == 2

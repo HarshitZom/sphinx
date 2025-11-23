@@ -57,8 +57,16 @@ class Catalog:
 
     def __iter__(self) -> Generator[Message, None, None]:
         for message in self.messages:
-            positions = [(source, line) for source, line, uuid in self.metadata[message]]
-            uuids = [uuid for source, line, uuid in self.metadata[message]]
+            # Deduplicate locations while preserving order
+            seen_positions = set()
+            positions = []
+            uuids = []
+            for source, line, uuid in self.metadata[message]:
+                position = (source, line)
+                if position not in seen_positions:
+                    seen_positions.add(position)
+                    positions.append(position)
+                    uuids.append(uuid)
             yield Message(message, positions, uuids)
 
 
