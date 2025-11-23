@@ -148,3 +148,60 @@ def test_toctree_twice(app):
     assert_node(doctree[0][0],
                 entries=[(None, 'foo'), (None, 'foo')],
                 includefiles=['foo', 'foo'])
+
+
+@pytest.mark.sphinx(testroot='toctree-glob')
+def test_toctree_with_special_entries(app):
+    """Test that toctree accepts genindex, modindex, and search without warnings."""
+    text = (".. toctree::\n"
+            "   :maxdepth: 1\n"
+            "   :caption: Indices and tables\n"
+            "\n"
+            "   genindex\n"
+            "   modindex\n"
+            "   search\n")
+
+    app.env.find_files(app.config, app.builder)
+    doctree = restructuredtext.parse(app, text, 'index')
+    assert_node(doctree, [nodes.document, nodes.compound, addnodes.toctree])
+    assert_node(doctree[0][0],
+                entries=[(None, 'genindex'), (None, 'modindex'), (None, 'search')],
+                includefiles=[])
+
+
+@pytest.mark.sphinx(testroot='toctree-glob')
+def test_toctree_with_special_entries_and_titles(app):
+    """Test that toctree accepts special entries with custom titles."""
+    text = (".. toctree::\n"
+            "\n"
+            "   General Index <genindex>\n"
+            "   Module Index <modindex>\n"
+            "   Search Page <search>\n")
+
+    app.env.find_files(app.config, app.builder)
+    doctree = restructuredtext.parse(app, text, 'index')
+    assert_node(doctree, [nodes.document, nodes.compound, addnodes.toctree])
+    assert_node(doctree[0][0],
+                entries=[('General Index', 'genindex'),
+                         ('Module Index', 'modindex'),
+                         ('Search Page', 'search')],
+                includefiles=[])
+
+
+@pytest.mark.sphinx(testroot='toctree-glob')
+def test_toctree_with_mixed_entries(app):
+    """Test that toctree accepts a mix of regular docs and special entries."""
+    text = (".. toctree::\n"
+            "\n"
+            "   foo\n"
+            "   genindex\n"
+            "   bar/index\n"
+            "   search\n")
+
+    app.env.find_files(app.config, app.builder)
+    doctree = restructuredtext.parse(app, text, 'index')
+    assert_node(doctree, [nodes.document, nodes.compound, addnodes.toctree])
+    assert_node(doctree[0][0],
+                entries=[(None, 'foo'), (None, 'genindex'),
+                         (None, 'bar/index'), (None, 'search')],
+                includefiles=['foo', 'bar/index'])

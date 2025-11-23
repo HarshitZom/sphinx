@@ -139,6 +139,28 @@ class TocTree:
                         item = nodes.list_item('', para)
                         # don't show subitems
                         toc = nodes.bullet_list('', item)
+                    elif ref in ('genindex', 'modindex', 'search'):
+                        # Special references to generated index pages
+                        # Note: 'modindex' is an alias for 'py-modindex' for convenience
+                        refuri = ref
+                        if ref == 'modindex':
+                            refuri = 'py-modindex'
+
+                        if not title:
+                            if ref == 'genindex':
+                                title = __('Index')
+                            elif ref == 'modindex':
+                                title = __('Module Index')
+                            elif ref == 'search':
+                                title = __('Search Page')
+                        reference = nodes.reference('', '', internal=True,
+                                                    refuri=refuri,
+                                                    anchorname='',
+                                                    *[nodes.Text(title)])
+                        para = addnodes.compact_paragraph('', '', reference)
+                        item = nodes.list_item('', para)
+                        # don't show subitems
+                        toc = nodes.bullet_list('', item)
                     else:
                         if ref in parents:
                             logger.warning(__('circular toctree references '
