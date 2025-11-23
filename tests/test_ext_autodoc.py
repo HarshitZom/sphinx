@@ -739,6 +739,21 @@ def test_autodoc_ignore_module_all(app):
 
 
 @pytest.mark.sphinx('html', testroot='ext-autodoc')
+def test_autodoc_empty_all(app):
+    """Test that empty __all__ is respected and no members are documented."""
+    options = {"members": None}
+    actual = do_autodoc(app, 'module', 'target.empty_all', options)
+    # Should only contain the module directive, no members
+    assert list(actual) == [
+        '',
+        '.. py:module:: target.empty_all',
+        '',
+        '   Test module with empty __all__ attribute.',
+        '',
+    ]
+
+
+@pytest.mark.sphinx('html', testroot='ext-autodoc')
 def test_autodoc_noindex(app):
     options = {"noindex": True}
     actual = do_autodoc(app, 'module', 'target', options)
