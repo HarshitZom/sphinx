@@ -1041,9 +1041,6 @@ def test_autodoc_typehints_description_with_documented_init(app):
             '   Parameters:\n'
             '      **x** (*int*) --\n'
             '\n'
-            '   Return type:\n'
-            '      None\n'
-            '\n'
             '   __init__(x)\n'
             '\n'
             '      Init docstring.\n'
@@ -1109,6 +1106,34 @@ def test_autodoc_typehints_description_with_documented_init_no_undoc_doc_rtype(a
 def test_autodoc_typehints_description_for_invalid_node(app):
     text = ".. py:function:: hello; world"
     restructuredtext.parse(app, text)  # raises no error
+
+
+@pytest.mark.sphinx('text', testroot='ext-autodoc',
+                    confoverrides={'autodoc_typehints': "description"})
+def test_autodoc_typehints_description_class_without_init_return_type(app):
+    """Test that classes don't show return types from __init__ (issue #9575)."""
+    (app.srcdir / 'index.rst').write_text(
+        '.. autoclass:: target.typehints.Math\n',
+        encoding='utf8'
+    )
+    app.build()
+    context = (app.outdir / 'index.txt').read_text(encoding='utf8')
+    # The class itself should not have a return type
+    assert 'class target.typehints.Math(s, o=None)\n' in context
+    assert 'Class docstring' not in context  # Math doesn't have a class docstring
+    # But there should be Parameters for the constructor
+    assert 'Parameters:\n' in context
+    assert '**s** (*str*)' in context
+    assert '**o**' in context
+    # The class itself should NOT show "Return type: None"
+    lines = context.split('\n')
+    class_line_idx = next(i for i, line in enumerate(lines) if 'class target.typehints.Math' in line)
+    # Look for "Return type:" before any method definitions
+    for i in range(class_line_idx, min(class_line_idx + 15, len(lines))):
+        if lines[i].strip().startswith('__init__') or lines[i].strip().startswith('incr'):
+            break
+        assert 'Return type:' not in lines[i], \
+            "Class should not have a return type from __init__"
 
 
 @pytest.mark.sphinx('text', testroot='ext-autodoc',
