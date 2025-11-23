@@ -14,3 +14,13 @@ Some additional anchors to exercise ignore code
 
 .. image:: https://www.google.com/image.png
 .. figure:: https://www.google.com/image2.png
+
+.. _valid-anchor:
+
+Valid anchor
+============
+
+* Link to valid anchor: valid-anchor_
+* Link to broken local: broken-local_
+
+.. _broken-local: doesnotexist.html

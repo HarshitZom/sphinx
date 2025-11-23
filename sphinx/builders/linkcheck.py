@@ -131,6 +131,56 @@ class CheckExternalLinksBuilder(Builder):
 
             return {}
 
+        def check_local_uri() -> Tuple[str, str, int]:
+            """Check local (internal) links."""
+            # Split off anchor if present
+            if '#' in uri:
+                doc_uri, anchor = uri.split('#', 1)
+            else:
+                doc_uri = uri
+                anchor = None
+
+            # Check if it's just an anchor reference
+            if not doc_uri and anchor:
+                # Just an anchor reference in the current document
+                domain = self.env.get_domain('std')
+                if anchor in domain.anonlabels or anchor in domain.labels:
+                    return 'working', '', 0
+                else:
+                    return 'broken', __('Anchor %s not found') % anchor, 0
+
+            if not doc_uri:
+                # Empty URI, skip
+                return 'unchecked', '', 0
+
+            # Try to extract docname from URI
+            # Remove .html extension if present to get potential docname
+            docname_candidate = doc_uri
+            if docname_candidate.endswith('.html'):
+                docname_candidate = docname_candidate[:-5]
+            elif docname_candidate.endswith('.rst') or docname_candidate.endswith('.txt'):
+                # Remove common source extensions
+                docname_candidate = docname_candidate.rsplit('.', 1)[0]
+
+            # Check if it's a valid document in the build
+            if docname_candidate in self.env.all_docs:
+                if anchor:
+                    # Check if anchor exists
+                    domain = self.env.get_domain('std')
+                    if anchor in domain.anonlabels or anchor in domain.labels:
+                        return 'working', '', 0
+                    else:
+                        return 'broken', __('Anchor %s not found') % anchor, 0
+                else:
+                    return 'working', '', 0
+
+            # Check if it's a file that exists in the source directory
+            if path.isfile(path.join(self.env.srcdir, doc_uri)):
+                return 'working', '', 0
+
+            # Not a valid document or file reference
+            return 'broken', __('Document or file %s not found') % uri, 0
+
         def check_uri() -> Tuple[str, str, int]:
             # split off anchor
             if '#' in uri:
@@ -213,7 +263,8 @@ class CheckExternalLinksBuilder(Builder):
             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):
                 return 'unchecked', '', 0
             elif not uri.startswith(('http:', 'https:')):
-                return 'local', '', 0
+                # Check local/internal links
+                return check_local_uri()
             elif uri in self.good:
                 return 'working', 'old', 0
             elif uri in self.broken:
