@@ -1289,3 +1289,20 @@ def test_image_glob_intl_using_figure_language_filename(app):
 
 def getwarning(warnings):
     return strip_escseq(warnings.getvalue().replace(os.sep, '/'))
+
+
+@pytest.mark.sphinx('html', testroot='locale-override')
+def test_locale_override(app):
+    """Test that user locale overrides built-in translations."""
+    app.build()
+
+    # Check that custom translations are used for figure caption
+    result = (app.outdir / 'index.html').read_text()
+
+    # Custom translation should be "CustomFig 1", not built-in "figur 1"
+    assert 'CustomFig' in result, "Custom translation for 'Fig. %s' not found"
+    assert 'figur 1' not in result, "Built-in translation should be overridden"
+
+    # Custom translation should be "CustomListing 1", not built-in "Viser 1"
+    assert 'CustomListing' in result, "Custom translation for 'Listing %s' not found"
+    assert 'Viser 1' not in result, "Built-in translation should be overridden"
