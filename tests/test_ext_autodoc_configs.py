@@ -1261,3 +1261,72 @@ def test_autodoc_default_options_with_values(app):
         assert '      list of weak references to the object (if defined)' not in actual
     assert '   .. py:method:: CustomIter.snafucate()' not in actual
     assert '      Makes this snafucated.' not in actual
+
+
+@pytest.mark.sphinx('text', testroot='ext-autodoc',
+                    confoverrides={'extensions': ['sphinx.ext.autodoc', 'sphinx.ext.napoleon'],
+                                   'autodoc_typehints': "description",
+                                   'autodoc_typehints_description_target': 'documented'})
+def test_autodoc_typehints_description_with_napoleon_google_docstring(app):
+    """Test that autodoc_typehints_description_target works with Napoleon Google-style docstrings.
+    
+    This is a regression test for the bug where return type hints were not shown
+    when using Napoleon with autodoc_typehints_description_target='documented',
+    because Napoleon generates :returns: fields but autodoc typehints only
+    recognized :return: fields.
+    """
+    (app.srcdir / 'index.rst').write_text(
+        '.. autofunction:: target.napoleon_google.func_google_style\n'
+    )
+    app.build()
+    context = (app.outdir / 'index.txt').read_text()
+    
+    # Both parameters should have type annotations since they have descriptions
+    assert 'Parameters:' in context
+    assert '**param1** (*str*)' in context
+    assert '**param2** (*int*)' in context
+    
+    # Return should have type annotation since it has a description
+    assert 'Returns:' in context
+    assert 'Return type:' in context
+    assert '*str*' in context or 'str' in context
+
+
+@pytest.mark.sphinx('text', testroot='ext-autodoc',
+                    confoverrides={'extensions': ['sphinx.ext.autodoc', 'sphinx.ext.napoleon'],
+                                   'autodoc_typehints': "description",
+                                   'autodoc_typehints_description_target': 'documented'})
+def test_autodoc_typehints_description_with_napoleon_no_return_description(app):
+    """Test that return type is NOT added when return has no description."""
+    (app.srcdir / 'index.rst').write_text(
+        '.. autofunction:: target.napoleon_google.func_google_without_return_description\n'
+    )
+    app.build()
+    context = (app.outdir / 'index.txt').read_text()
+    
+    # Parameters should have type annotations since they have descriptions
+    assert '**param1** (*str*)' in context
+    assert '**param2** (*int*)' in context
+    
+    # Return should NOT have type annotation since it has no description
+    assert 'Return type:' not in context or 'str' not in context.split('Return type:')[-1].split('\n')[0]
+
+
+@pytest.mark.sphinx('text', testroot='ext-autodoc',
+                    confoverrides={'extensions': ['sphinx.ext.autodoc', 'sphinx.ext.napoleon'],
+                                   'autodoc_typehints': "description",
+                                   'autodoc_typehints_description_target': 'documented'})
+def test_autodoc_typehints_description_with_napoleon_no_param_description(app):
+    """Test that parameter types are NOT added when parameters have no description."""
+    (app.srcdir / 'index.rst').write_text(
+        '.. autofunction:: target.napoleon_google.func_google_without_param_description\n'
+    )
+    app.build()
+    context = (app.outdir / 'index.txt').read_text()
+    
+    # Parameters should NOT have type annotations since they have no descriptions
+    assert 'Parameters:' not in context
+    
+    # Return should have type annotation since it has a description
+    assert 'Returns:' in context
+    assert 'Return type:' in context

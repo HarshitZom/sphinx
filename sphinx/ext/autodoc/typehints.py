@@ -101,6 +101,8 @@ def modify_field_list(node: nodes.field_list, annotations: Dict[str, str]) -> No
             name = ' '.join(parts[1:])
             arg = arguments.setdefault(name, {})
             arg['type'] = True
+        elif parts[0] in ('return', 'returns'):
+            arguments.setdefault('return', {})
         elif parts[0] == 'rtype':
             arguments['return'] = {'type': True}
 
@@ -149,7 +151,7 @@ def augment_descriptions_with_types(
         elif parts[0] == 'type':
             name = ' '.join(parts[1:])
             has_type.add(name)
-        elif parts[0] == 'return':
+        elif parts[0] in ('return', 'returns'):
             has_description.add('return')
         elif parts[0] == 'rtype':
             has_type.add('return')
