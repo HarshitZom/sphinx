@@ -447,11 +447,22 @@ class Documenter:
 
         # one signature per line, indented by column
         prefix = '.. %s:%s:: ' % (domain, directive)
-        for i, sig_line in enumerate(sig.split("\n")):
-            self.add_line('%s%s%s' % (prefix, name, sig_line),
-                          sourcename)
+        # Handle overloaded signatures (marked with \x00)
+        sig_parts = sig.split('\x00')
+        for i, sig_part in enumerate(sig_parts):
             if i == 0:
-                prefix = " " * len(prefix)
+                # First signature: normal formatting with method name
+                for j, sig_line in enumerate(sig_part.split("\n")):
+                    self.add_line('%s%s%s' % (prefix, name, sig_line),
+                                  sourcename)
+                    if j == 0:
+                        prefix = " " * len(prefix)
+            else:
+                # Continuation signature: aligned with opening parenthesis
+                # Calculate indent to align with first '('
+                indent = len(prefix) + len(name)
+                self.add_line('%s%s' % (" " * indent, sig_part),
+                              sourcename)
 
         if self.options.noindex:
             self.add_line('   :noindex:', sourcename)
@@ -1062,11 +1073,37 @@ class DocstringSignatureMixin:
                     valid_names.extend(cls.__name__ for cls in self.object.__mro__)
             if base not in valid_names:
                 continue
+
+            # Collect all consecutive signatures (for overloaded methods)
+            signatures = [(args, retann)]
+            line_offset = 1
+
+            # Check for additional overloaded signatures on subsequent lines
+            while line_offset < len(doclines):
+                next_match = py_ext_sig_re.match(doclines[line_offset])
+                if not next_match:
+                    # No more signatures, stop collecting
+                    break
+                next_exmod, next_path, next_base, next_args, next_retann = next_match.groups()
+                # Verify this is another signature for the same method/function
+                if next_base not in valid_names:
+                    # Different method, stop collecting
+                    break
+                signatures.append((next_args, next_retann))
+                line_offset += 1
+
             # re-prepare docstring to ignore more leading indentation
             tab_width = self.directive.state.document.settings.tab_width  # type: ignore
-            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
+            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[line_offset:]),
                                                         tabsize=tab_width)
-            result = args, retann
+
+            # Store all signatures for later use
+            if len(signatures) == 1:
+                result = signatures[0]
+            else:
+                # Store all signatures - we'll format them in format_signature
+                result = signatures
+
             # don't look any further
             break
         return result
@@ -1087,7 +1124,27 @@ class DocstringSignatureMixin:
             # the feature is enabled
             result = self._find_signature()
             if result is not None:
-                self.args, self.retann = result
+                # Check if we have multiple overloaded signatures
+                if isinstance(result, list):
+                    # Format each signature and join them with newlines
+                    # For overloaded signatures, we need special formatting:
+                    # First signature is normal, but subsequent ones need to be
+                    # indented to align with the opening parenthesis
+                    sig_list = []
+                    for i, (args, retann) in enumerate(result):
+                        sig_args = "(%s)" % args if args else "()"
+                        if retann:
+                            sig_args += " -> %s" % retann
+                        if i == 0:
+                            # First signature - normal
+                            sig_list.append(sig_args)
+                        else:
+                            # Continuation signatures - prefix with newline and marker
+                            # The marker will be recognized by add_directive_header
+                            sig_list.append("\x00" + sig_args)
+                    return "".join(sig_list)
+                else:
+                    self.args, self.retann = result
         return super().format_signature(**kwargs)  # type: ignore
 
 
@@ -1102,10 +1159,16 @@ class DocstringStripSignatureMixin(DocstringSignatureMixin):
             # the feature is enabled
             result = self._find_signature()
             if result is not None:
-                # Discarding _args is a only difference with
-                # DocstringSignatureMixin.format_signature.
-                # Documenter.format_signature use self.args value to format.
-                _args, self.retann = result
+                # Check if we have multiple overloaded signatures
+                if isinstance(result, list):
+                    # For attributes, we don't show arguments but may show return type
+                    # Just use the first signature's return annotation
+                    self.retann = result[0][1] if result[0][1] else None
+                else:
+                    # Discarding _args is a only difference with
+                    # DocstringSignatureMixin.format_signature.
+                    # Documenter.format_signature use self.args value to format.
+                    _args, self.retann = result
         return super().format_signature(**kwargs)
 
 

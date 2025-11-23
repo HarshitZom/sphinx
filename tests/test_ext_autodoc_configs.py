@@ -322,6 +322,30 @@ def test_autodoc_docstring_signature(app):
 
 
 @pytest.mark.sphinx('html', testroot='ext-autodoc')
+def test_autodoc_docstring_signature_with_overloads(app):
+    """Test that overloaded method signatures are properly extracted."""
+    options = {"members": None}
+    actual = do_autodoc(app, 'class', 'target.OverloadedSig', options)
+    assert list(actual) == [
+        '',
+        '.. py:class:: OverloadedSig()',
+        '   :module: target',
+        '',
+        '   Class with overloaded method signatures (e.g., from SWIG).',
+        '',
+        '',
+        '   .. py:method:: OverloadedSig.overloaded(x: int) -> str',
+        '                                          (x: float, y: int) -> str',
+        '                                          (x: str, y: str, z: int = 0) -> int',
+        '      :module: target',
+        '',
+        '      This method has multiple overloaded signatures.',
+        '      Each signature is on a separate line.',
+        '',
+    ]
+
+
+@pytest.mark.sphinx('html', testroot='ext-autodoc')
 def test_autoclass_content_and_docstring_signature_class(app):
     app.config.autoclass_content = 'class'
     options = {"members": None,
@@ -665,7 +689,11 @@ def test_autodoc_default_options(app):
     assert '      Iterate squares of each value.' in actual
     if not IS_PYPY:
         assert '   .. py:attribute:: CustomIter.__weakref__' in actual
-        assert '      list of weak references to the object (if defined)' in actual
+        # Note: __weakref__ docstring format varies by Python version
+        # Python <= 3.10: "list of weak references to the object (if defined)"
+        # Python >= 3.11: "list of weak references to the object"
+        assert ('      list of weak references to the object (if defined)' in actual or
+                '      list of weak references to the object' in actual)
 
     # :exclude-members: None - has no effect. Unlike :members:,
     # :special-members:, etc. where None == "include all", here None means
@@ -689,7 +717,9 @@ def test_autodoc_default_options(app):
     assert '      Iterate squares of each value.' in actual
     if not IS_PYPY:
         assert '   .. py:attribute:: CustomIter.__weakref__' in actual
-        assert '      list of weak references to the object (if defined)' in actual
+        # Note: __weakref__ docstring format varies by Python version
+        assert ('      list of weak references to the object (if defined)' in actual or
+                '      list of weak references to the object' in actual)
     assert '   .. py:method:: CustomIter.snafucate()' in actual
     assert '      Makes this snafucated.' in actual
 
