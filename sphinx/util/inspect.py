@@ -521,16 +521,35 @@ def signature_from_str(signature: str) -> inspect.Signature:
     params = []
 
     if hasattr(args, "posonlyargs"):
-        for arg in args.posonlyargs:  # type: ignore
+        # Defaults for positional-only and positional-or-keyword arguments are combined.
+        # They apply to the rightmost parameters first.
+        posonlyargs_count = len(args.posonlyargs)  # type: ignore
+        positional_count = posonlyargs_count + len(args.args)
+
+        for i, arg in enumerate(args.posonlyargs):  # type: ignore
+            if positional_count - i <= len(args.defaults):
+                default = ast_unparse(args.defaults[-positional_count + i])
+            else:
+                default = Parameter.empty
+
             annotation = ast_unparse(arg.annotation) or Parameter.empty
             params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
-                                    annotation=annotation))
+                                    default=default, annotation=annotation))
 
     for i, arg in enumerate(args.args):
-        if len(args.args) - i <= len(args.defaults):
-            default = ast_unparse(args.defaults[-len(args.args) + i])
+        if hasattr(args, "posonlyargs"):
+            # Account for positional-only args when calculating defaults
+            posonlyargs_count = len(args.posonlyargs)  # type: ignore
+            positional_count = posonlyargs_count + len(args.args)
+            if positional_count - posonlyargs_count - i <= len(args.defaults):
+                default = ast_unparse(args.defaults[-len(args.args) + i])
+            else:
+                default = Parameter.empty
         else:
-            default = Parameter.empty
+            if len(args.args) - i <= len(args.defaults):
+                default = ast_unparse(args.defaults[-len(args.args) + i])
+            else:
+                default = Parameter.empty
 
         annotation = ast_unparse(arg.annotation) or Parameter.empty
         params.append(Parameter(arg.arg, Parameter.POSITIONAL_OR_KEYWORD,
