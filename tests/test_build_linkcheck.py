@@ -160,3 +160,17 @@ def test_linkcheck_request_headers(app, status, warning):
                 assert headers["X-Secret"] == "open sesami"
             else:
                 assert headers["Accept"] == "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"
+
+
+@pytest.mark.sphinx('linkcheck', testroot='linkcheck-anchors-with-errors', freshenv=True)
+def test_linkcheck_http_error_before_anchor(app, status, warning):
+    # Test that HTTP errors are reported instead of "Anchor not found"
+    # when linkcheck_anchors is True and the server returns an error status
+    app.builder.build_all()
+
+    assert (app.outdir / 'output.txt').exists()
+    content = (app.outdir / 'output.txt').read_text()
+
+    # Should report the HTTP error, not "Anchor 'test' not found"
+    assert "404 Client Error: Not Found" in content
+    assert "Anchor 'test' not found" not in content
