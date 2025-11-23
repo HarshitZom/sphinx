@@ -188,6 +188,32 @@ def test_glossary_warning(app, status, warning):
             "other instance in case4" in warning.getvalue())
 
 
+def test_glossary_case_sensitive(app):
+    text = (".. glossary::\n"
+            "\n"
+            "   MySQL\n"
+            "       MySQL database\n"
+            "\n"
+            "   mysql\n"
+            "       mysql command\n")
+
+    # doctree
+    doctree = restructuredtext.parse(app, text)
+    assert_node(doctree, (
+        [glossary, definition_list, ([definition_list_item, ([term, ("MySQL",
+                                                                     index)],
+                                                             definition)],
+                                     [definition_list_item, ([term, ("mysql",
+                                                                     index)],
+                                                             definition)])],
+    ))
+
+    # index - verify both terms are registered separately
+    objects = list(app.env.get_domain("std").get_objects())
+    assert ("MySQL", "MySQL", "term", "index", "term-MySQL", -1) in objects
+    assert ("mysql", "mysql", "term", "index", "term-mysql", -1) in objects
+
+
 def test_glossary_comment(app):
     text = (".. glossary::\n"
             "\n"

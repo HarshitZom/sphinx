@@ -305,7 +305,7 @@ def make_glossary_term(env: "BuildEnvironment", textnodes: Iterable[Node], index
         term['ids'].append(node_id)
 
     std = cast(StandardDomain, env.get_domain('std'))
-    std.note_object('term', termtext.lower(), node_id, location=term)
+    std.note_object('term', termtext, node_id, location=term)
 
     # add an index entry too
     indexnode = addnodes.index()
@@ -931,6 +931,16 @@ class StandardDomain(Domain):
             if (objtype, target) in self.objects:
                 docname, labelid = self.objects[objtype, target]
                 break
+            # for terms, try case-insensitive match
+            if objtype == 'term':
+                lower_target = target.lower()
+                for (obj_type, obj_name), (obj_docname, obj_labelid) in self.objects.items():
+                    if obj_type == 'term' and obj_name.lower() == lower_target:
+                        docname, labelid = obj_docname, obj_labelid
+                        break
+                else:
+                    continue
+                break
         else:
             docname, labelid = '', ''
         if not docname:
@@ -953,7 +963,17 @@ class StandardDomain(Domain):
         for objtype in self.object_types:
             key = (objtype, target)
             if objtype == 'term':
-                key = (objtype, ltarget)
+                # try exact match first
+                key = (objtype, target)
+                if key not in self.objects:
+                    # try case-insensitive match
+                    for (obj_type, obj_name), (obj_docname, obj_labelid) in self.objects.items():
+                        if obj_type == 'term' and obj_name.lower() == ltarget:
+                            results.append(('std:' + self.role_for_objtype(objtype),
+                                            make_refnode(builder, fromdocname, obj_docname,
+                                                         obj_labelid, contnode)))
+                            break
+                    continue
             if key in self.objects:
                 docname, labelid = self.objects[key]
                 results.append(('std:' + self.role_for_objtype(objtype),
