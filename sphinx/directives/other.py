@@ -376,7 +376,38 @@ class Include(BaseInclude, SphinxDirective):
         rel_filename, filename = self.env.relfn2path(self.arguments[0])
         self.arguments[0] = filename
         self.env.note_included(filename)
-        return super().run()
+
+        # Emit source-read event for included files
+        # We need to read the file, emit the event, then let the parent process it
+        # To do this, we temporarily monkey-patch the file reading
+        from docutils import io
+        original_file_input_read = io.FileInput.read
+        original_file_input_readlines = io.FileInput.readlines
+
+        def patched_read(file_input_self):
+            """Patched read method that emits source-read event."""
+            content = original_file_input_read(file_input_self)
+            # Emit source-read event with the included file's content
+            arg = [content]
+            self.env.events.emit('source-read', rel_filename, arg)
+            return arg[0]
+
+        def patched_readlines(file_input_self):
+            """Patched readlines method that emits source-read event."""
+            lines = original_file_input_readlines(file_input_self)
+            # Emit source-read event with the included file's content
+            content = ''.join(lines)
+            arg = [content]
+            self.env.events.emit('source-read', rel_filename, arg)
+            return arg[0].splitlines(True)
+
+        try:
+            io.FileInput.read = patched_read
+            io.FileInput.readlines = patched_readlines
+            return super().run()
+        finally:
+            io.FileInput.read = original_file_input_read
+            io.FileInput.readlines = original_file_input_readlines
 
 
 def setup(app: Sphinx) -> dict[str, Any]:

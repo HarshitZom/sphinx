@@ -148,3 +148,17 @@ def test_toctree_twice(app):
     assert_node(doctree[0][0],
                 entries=[(None, 'foo'), (None, 'foo')],
                 includefiles=['foo', 'foo'])
+
+
+@pytest.mark.sphinx('html', testroot='directive-include-source-read')
+def test_include_emits_source_read_event(app):
+    """Test that include directive emits source-read event for included files."""
+    app.build()
+    content = (app.outdir / 'index.html').read_text(encoding='utf8')
+
+    # Both the main file and included file should have &REPLACE_ME; replaced with REPLACED
+    # The included content should not contain &REPLACE_ME; (or its HTML-encoded form)
+    assert '&amp;REPLACE_ME;' not in content
+    assert 'REPLACED' in content
+    # We should see REPLACED at least twice (once for main file, once for included file)
+    assert content.count('REPLACED') >= 2
