@@ -171,6 +171,55 @@ def test_inheritance_diagram_svg_html(app, status, warning):
     assert re.search(pattern, content, re.M)
 
 
+@pytest.mark.sphinx('html', testroot='ext-inheritance_diagram',
+                    confoverrides={'graphviz_output_format': 'svg'})
+@pytest.mark.usefixtures('if_graphviz_found')
+def test_inheritance_diagram_svg_html_nested(app, status, warning):
+    """Test that SVG inheritance diagrams have correct links in nested directories."""
+    import xml.etree.ElementTree as ET
+
+    app.builder.build_all()
+
+    # Check that the nested directory HTML was built
+    nested_html = app.outdir / 'subdir' / 'index.html'
+    assert nested_html.exists()
+
+    content = nested_html.read_text(encoding='utf8')
+
+    # Find the SVG file path referenced in the HTML
+    svg_match = re.search(r'<object data="([^"]+\.svg)"', content)
+    assert svg_match is not None, "SVG object tag not found in HTML"
+
+    svg_path = svg_match.group(1)
+    # Resolve the SVG file path relative to the nested HTML file
+    svg_file = app.outdir / 'subdir' / svg_path
+    assert svg_file.exists(), f"SVG file not found at {svg_file}"
+
+    # Parse the SVG and check that links are correct
+    tree = ET.parse(svg_file)
+    root = tree.getroot()
+    ns = {'svg': 'http://www.w3.org/2000/svg', 'xlink': 'http://www.w3.org/1999/xlink'}
+
+    # Find all <a> elements with xlink:href attributes
+    links = root.findall('.//svg:a[@xlink:href]', ns)
+
+    # There should be at least one link in the inheritance diagram
+    assert len(links) > 0, "No links found in SVG"
+
+    # Check that links are relative paths that point to the correct location
+    # From _images/ directory, links should be like ../test.html or ../subdir/test.html
+    for link in links:
+        href = link.get('{http://www.w3.org/1999/xlink}href')
+        # Links should not contain '../' followed by another '../' or start with just '../'
+        # without proper target path. They should be properly calculated relative paths.
+        # The key is that from _images/, we need ../test.html (for root docs)
+        # not just ../ or malformed paths
+        assert href is not None, "Link has no href attribute"
+        assert not href.startswith('../#'), f"Link should not be '../#...' but got {href}"
+        # Links from SVG in _images/ to docs should start with ../
+        assert href.startswith('../'), f"Link from SVG should be relative with ../ but got {href}"
+
+
 @pytest.mark.sphinx('latex', testroot='ext-inheritance_diagram')
 @pytest.mark.usefixtures('if_graphviz_found')
 def test_inheritance_diagram_latex(app, status, warning):

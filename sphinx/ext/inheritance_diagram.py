@@ -54,6 +54,7 @@ from sphinx.ext.graphviz import (
     render_dot_texinfo,
 )
 from sphinx.util.docutils import SphinxDirective
+from sphinx.util.osutil import relative_uri
 from sphinx.util.typing import OptionSpec
 from sphinx.writers.html import HTML5Translator
 from sphinx.writers.latex import LaTeXTranslator
@@ -413,12 +414,20 @@ def html_visit_inheritance_diagram(self: HTML5Translator, node: inheritance_diag
     for child in pending_xrefs:
         if child.get('refuri') is not None:
             if graphviz_output_format == 'SVG':
-                urls[child['reftitle']] = "../" + child.get('refuri')
+                # For SVG, we need to compute the relative path from the SVG file location
+                # (which is in imgpath, typically _images/) to the target document.
+                # child.get('refuri') is relative from current document to target.
+                # We need to convert this to be relative from imgpath to target.
+                target_uri = self.builder.get_target_uri(child['refdocname'])
+                svg_path = self.builder.imgpath + '/dummy.svg'  # dummy filename for path calculation
+                urls[child['reftitle']] = relative_uri(svg_path, target_uri)
             else:
                 urls[child['reftitle']] = child.get('refuri')
         elif child.get('refid') is not None:
             if graphviz_output_format == 'SVG':
-                urls[child['reftitle']] = '../' + current_filename + '#' + child.get('refid')
+                # Similar logic for internal references (same document)
+                svg_path = self.builder.imgpath + '/dummy.svg'
+                urls[child['reftitle']] = relative_uri(svg_path, current_filename) + '#' + child.get('refid')
             else:
                 urls[child['reftitle']] = '#' + child.get('refid')
 
