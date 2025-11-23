@@ -728,7 +728,13 @@ class Documenter:
 
             has_doc = bool(doc)
 
+            # Check for metadata in attribute docs if not in doc
             metadata = extract_metadata(doc)
+            if not metadata and (namespace, membername) in attr_docs:
+                # Extract metadata from attribute docs (inline comments)
+                attr_doc = '\n'.join(attr_docs[(namespace, membername)])
+                metadata = extract_metadata(attr_doc)
+
             if 'private' in metadata:
                 # consider a member private if docstring has "private" metadata
                 isprivate = True

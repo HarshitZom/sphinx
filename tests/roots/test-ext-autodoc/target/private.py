@@ -9,3 +9,8 @@ def _public_function(name):
 
     :meta public:
     """
+
+#: :meta public:
+_public_variable = None
+
+private_variable = None  #: :meta private:

@@ -30,6 +30,13 @@ def test_private_field(app):
         '',
         '   :meta public:',
         '',
+        '',
+        '.. py:data:: _public_variable',
+        '   :module: target.private',
+        '   :value: None',
+        '',
+        '   :meta public:',
+        '',
     ]
 
 
@@ -52,10 +59,24 @@ def test_private_field_and_private_members(app):
         '   :meta public:',
         '',
         '',
+        '.. py:data:: _public_variable',
+        '   :module: target.private',
+        '   :value: None',
+        '',
+        '   :meta public:',
+        '',
+        '',
         '.. py:function:: private_function(name)',
         '   :module: target.private',
         '',
         '   private_function is a docstring().',
+        '',
+        '   :meta private:',
+        '',
+        '',
+        '.. py:data:: private_variable',
+        '   :module: target.private',
+        '   :value: None',
         '',
         '   :meta private:',
         '',
@@ -66,7 +87,7 @@ def test_private_field_and_private_members(app):
 def test_private_members(app):
     app.config.autoclass_content = 'class'
     options = {"members": None,
-               "private-members": "_public_function"}
+               "private-members": "_public_function,_public_variable"}
     actual = do_autodoc(app, 'module', 'target.private', options)
     assert list(actual) == [
         '',
@@ -79,5 +100,84 @@ def test_private_members(app):
         '   public_function is a docstring().',
         '',
         '   :meta public:',
+        '',
+        '',
+        '.. py:data:: _public_variable',
+        '   :module: target.private',
+        '   :value: None',
+        '',
+        '   :meta public:',
+        '',
+    ]
+
+
+@pytest.mark.sphinx('html', testroot='ext-autodoc')
+def test_private_variable_with_public_metadata(app):
+    """Test that :meta public: works for variables."""
+    app.config.autoclass_content = 'class'
+    options = {"members": None}
+    actual = do_autodoc(app, 'module', 'target.private', options)
+    assert list(actual) == [
+        '',
+        '.. py:module:: target.private',
+        '',
+        '',
+        '.. py:function:: _public_function(name)',
+        '   :module: target.private',
+        '',
+        '   public_function is a docstring().',
+        '',
+        '   :meta public:',
+        '',
+        '',
+        '.. py:data:: _public_variable',
+        '   :module: target.private',
+        '   :value: None',
+        '',
+        '   :meta public:',
+        '',
+    ]
+
+
+@pytest.mark.sphinx('html', testroot='ext-autodoc')
+def test_public_variable_with_private_metadata(app):
+    """Test that :meta private: works for variables."""
+    app.config.autoclass_content = 'class'
+    options = {"members": None,
+               "private-members": None}
+    actual = do_autodoc(app, 'module', 'target.private', options)
+    assert list(actual) == [
+        '',
+        '.. py:module:: target.private',
+        '',
+        '',
+        '.. py:function:: _public_function(name)',
+        '   :module: target.private',
+        '',
+        '   public_function is a docstring().',
+        '',
+        '   :meta public:',
+        '',
+        '',
+        '.. py:data:: _public_variable',
+        '   :module: target.private',
+        '   :value: None',
+        '',
+        '   :meta public:',
+        '',
+        '',
+        '.. py:function:: private_function(name)',
+        '   :module: target.private',
+        '',
+        '   private_function is a docstring().',
+        '',
+        '   :meta private:',
+        '',
+        '',
+        '.. py:data:: private_variable',
+        '   :module: target.private',
+        '   :value: None',
+        '',
+        '   :meta private:',
         '',
     ]
