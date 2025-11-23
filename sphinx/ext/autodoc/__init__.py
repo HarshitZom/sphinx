@@ -2663,6 +2663,36 @@ class PropertyDocumenter(DocstringStripSignatureMixin, ClassLevelDocumenter):  #
                             ) -> bool:
         return inspect.isproperty(member) and isinstance(parent, ClassDocumenter)
 
+    def import_object(self, raiseerror: bool = False) -> bool:
+        ret = super().import_object(raiseerror)
+        if not ret:
+            return ret
+
+        # Unwrap classmethod/staticmethod decorated properties (Python 3.9+)
+        obj = self.parent.__dict__.get(self.object_name)
+        if obj is None:
+            obj = self.object
+
+        self.is_classmethod_property = False
+        self.is_staticmethod_property = False
+
+        if isinstance(obj, classmethod):
+            self.is_classmethod_property = True
+            # Get the wrapped property
+            if hasattr(obj, '__wrapped__'):
+                self.object = obj.__wrapped__
+            elif hasattr(obj, '__func__'):
+                self.object = obj.__func__
+        elif isinstance(obj, staticmethod):
+            self.is_staticmethod_property = True
+            # Get the wrapped property
+            if hasattr(obj, '__wrapped__'):
+                self.object = obj.__wrapped__
+            elif hasattr(obj, '__func__'):
+                self.object = obj.__func__
+
+        return ret
+
     def document_members(self, all_members: bool = False) -> None:
         pass
 
@@ -2675,6 +2705,10 @@ class PropertyDocumenter(DocstringStripSignatureMixin, ClassLevelDocumenter):  #
         sourcename = self.get_sourcename()
         if inspect.isabstractmethod(self.object):
             self.add_line('   :abstractmethod:', sourcename)
+        if getattr(self, 'is_classmethod_property', False):
+            self.add_line('   :classmethod:', sourcename)
+        if getattr(self, 'is_staticmethod_property', False):
+            self.add_line('   :staticmethod:', sourcename)
 
         if safe_getattr(self.object, 'fget', None) and self.config.autodoc_typehints != 'none':
             try:

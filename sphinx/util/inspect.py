@@ -390,7 +390,21 @@ def isproperty(obj: Any) -> bool:
         if isinstance(obj, cached_property):
             return True
 
-    return isinstance(obj, property)
+    if isinstance(obj, property):
+        return True
+
+    # Since Python 3.9, classmethod and staticmethod can wrap other descriptors
+    # such as property. Check if obj is a classmethod/staticmethod wrapping a property.
+    if sys.version_info >= (3, 9):
+        if isinstance(obj, (classmethod, staticmethod)):
+            # In Python 3.10+, these have __wrapped__ attribute
+            if hasattr(obj, '__wrapped__'):
+                return isinstance(obj.__wrapped__, property)
+            # In Python 3.9, use __func__ attribute
+            elif hasattr(obj, '__func__'):
+                return isinstance(obj.__func__, property)
+
+    return False
 
 
 def isgenericalias(obj: Any) -> bool:
@@ -837,6 +851,21 @@ def getdoc(obj: Any, attrgetter: Callable = safe_getattr,
     * inherited docstring
     * inherited decorated methods
     """
+    # For classmethod/staticmethod wrapping properties (Python 3.9+),
+    # get docstring from the wrapped property
+    if sys.version_info >= (3, 9):
+        if isinstance(obj, (classmethod, staticmethod)):
+            wrapped = None
+            if hasattr(obj, '__wrapped__'):
+                wrapped = obj.__wrapped__
+            elif hasattr(obj, '__func__'):
+                wrapped = obj.__func__
+
+            if wrapped and isinstance(wrapped, property):
+                doc = attrgetter(wrapped, '__doc__', None)
+                if doc is not None:
+                    return doc
+
     doc = attrgetter(obj, '__doc__', None)
     if ispartial(obj) and doc == obj.__class__.__doc__:
         return getdoc(obj.func)

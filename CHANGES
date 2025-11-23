@@ -16,6 +16,10 @@ Features added
 Bugs fixed
 ----------
 
+* #9416: autodoc: Properties decorated with ``@classmethod`` or ``@staticmethod``
+  (Python 3.9+) are now properly documented. Previously, these properties were not
+  recognized and their docstrings were not extracted.
+
 Testing
 --------
 

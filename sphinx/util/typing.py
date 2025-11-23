@@ -33,7 +33,7 @@ else:
             ref = _ForwardRef(self.arg)
             return ref._eval_type(globalns, localns)
 
-if sys.version_info > (3, 10):
+if sys.version_info >= (3, 10) and sys.version_info < (3, 11):
     from types import Union as types_Union
 else:
     types_Union = None
