@@ -309,6 +309,17 @@ def test_signature_from_str_default_values():
     assert sig.parameters['m'].default == 'foo.bar.CONSTANT'
 
 
+def test_signature_from_str_tuple_default():
+    # Test for issue where tuple defaults were rendered without parentheses
+    # e.g., color=(1, 1, 1) was incorrectly rendered as color=1, 1, 1
+    signature = '(lines, color=(1, 1, 1), width=5, label=None, name=None)'
+    sig = inspect.signature_from_str(signature)
+    assert sig.parameters['color'].default == '(1, 1, 1)'
+    assert sig.parameters['width'].default == '5'
+    assert sig.parameters['label'].default == 'None'
+    assert sig.parameters['name'].default == 'None'
+
+
 def test_signature_from_str_annotations():
     signature = '(a: int, *args: bytes, b: str = "blah", **kwargs: float) -> None'
     sig = inspect.signature_from_str(signature)
