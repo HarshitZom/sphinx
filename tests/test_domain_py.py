@@ -272,6 +272,12 @@ def test_parse_annotation():
     assert_node(doctree, ([pending_xref, "None"],))
     assert_node(doctree[0], pending_xref, refdomain="py", reftype="obj", reftarget="None")
 
+    # Empty tuple type annotation (regression test for issue #XXXX)
+    doctree = _parse_annotation("Tuple[()]")
+    assert_node(doctree, ([pending_xref, "Tuple"],
+                          [desc_sig_punctuation, "["],
+                          [desc_sig_punctuation, "]"]))
+
 
 
 def test_pyfunction_signature(app):
