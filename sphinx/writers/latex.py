@@ -1713,6 +1713,10 @@ class LaTeXTranslator(SphinxTranslator):
                                 r'\sphinxcode{\sphinxupquote{')
         # get consistent trailer
         hlcode = hlcode.rstrip()[:-14]  # strip \end{Verbatim}
+        # Suppress leading/trailing whitespace by adding % comment characters
+        hlcode = hlcode.replace(r'\sphinxcode{\sphinxupquote{' + '\n',
+                                r'\sphinxcode{\sphinxupquote{%' + '\n')
+        hlcode = hlcode.rstrip() + '%'
         self.body.append(hlcode)
         self.body.append('}}')
         raise nodes.SkipNode
