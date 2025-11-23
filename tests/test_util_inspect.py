@@ -705,3 +705,17 @@ def test_is_builtin_class_method():
             self.__mro__ = mro_attr
 
     assert not inspect.is_builtin_class_method(ObjectWithMroAttr([1, 2, 3]), 'still does not crash')
+
+
+def test_enum_description():
+    import enum
+
+    class MyEnum(enum.Enum):
+        ValueA = 10
+        ValueB = 20
+
+    description = inspect.object_description(MyEnum.ValueA)
+    assert description == "MyEnum.ValueA"
+
+    description = inspect.object_description(MyEnum.ValueB)
+    assert description == "MyEnum.ValueB"
