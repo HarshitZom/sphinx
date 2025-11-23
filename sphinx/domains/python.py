@@ -109,13 +109,13 @@ def type_to_xref(text: str, env: BuildEnvironment = None) -> addnodes.pending_xr
 
 def _parse_annotation(annotation: str, env: BuildEnvironment = None) -> List[Node]:
     """Parse type annotation."""
-    def unparse(node: ast.AST) -> List[Node]:
+    def unparse(node: ast.AST, suppress_xrefs: bool = False) -> List[Node]:
         if isinstance(node, ast.Attribute):
             return [nodes.Text("%s.%s" % (unparse(node.value)[0], node.attr))]
         elif isinstance(node, ast.BinOp):
-            result: List[Node] = unparse(node.left)
-            result.extend(unparse(node.op))
-            result.extend(unparse(node.right))
+            result: List[Node] = unparse(node.left, suppress_xrefs)
+            result.extend(unparse(node.op, suppress_xrefs))
+            result.extend(unparse(node.right, suppress_xrefs))
             return result
         elif isinstance(node, ast.BitOr):
             return [nodes.Text(' '), addnodes.desc_sig_punctuation('', '|'), nodes.Text(' ')]
@@ -123,11 +123,17 @@ def _parse_annotation(annotation: str, env: BuildEnvironment = None) -> List[Nod
             if node.value is Ellipsis:
                 return [addnodes.desc_sig_punctuation('', "...")]
             else:
-                return [nodes.Text(node.value)]
+                # For literal values in Literal types, create a special text node
+                text_node = nodes.Text(node.value)
+                if suppress_xrefs:
+                    # Mark this node to suppress xref creation
+                    text_node.parent = nodes.Element()  # Dummy parent to allow attributes
+                    text_node.parent['_suppress_xref'] = True
+                return [text_node]
         elif isinstance(node, ast.Expr):
-            return unparse(node.value)
+            return unparse(node.value, suppress_xrefs)
         elif isinstance(node, ast.Index):
-            return unparse(node.value)
+            return unparse(node.value, suppress_xrefs)
         elif isinstance(node, ast.List):
             result = [addnodes.desc_sig_punctuation('', '[')]
             if node.elts:
@@ -135,26 +141,48 @@ def _parse_annotation(annotation: str, env: BuildEnvironment = None) -> List[Nod
                 # last element of result if the for-loop was run at least
                 # once
                 for elem in node.elts:
-                    result.extend(unparse(elem))
+                    result.extend(unparse(elem, suppress_xrefs))
                     result.append(addnodes.desc_sig_punctuation('', ', '))
                 result.pop()
             result.append(addnodes.desc_sig_punctuation('', ']'))
             return result
         elif isinstance(node, ast.Module):
-            return sum((unparse(e) for e in node.body), [])
+            return sum((unparse(e, suppress_xrefs) for e in node.body), [])
         elif isinstance(node, ast.Name):
-            return [nodes.Text(node.id)]
+            text_node = nodes.Text(node.id)
+            if suppress_xrefs:
+                # Mark this node to suppress xref creation
+                text_node.parent = nodes.Element()  # Dummy parent to allow attributes
+                text_node.parent['_suppress_xref'] = True
+            return [text_node]
         elif isinstance(node, ast.Subscript):
-            result = unparse(node.value)
+            result = unparse(node.value, suppress_xrefs)
             result.append(addnodes.desc_sig_punctuation('', '['))
-            result.extend(unparse(node.slice))
+
+            # Check if this is a Literal subscript - if so, suppress xrefs for the slice
+            is_literal = False
+            if isinstance(node.value, ast.Attribute):
+                # typing.Literal
+                name_node = node.value
+                if (isinstance(name_node.value, ast.Name) and
+                    name_node.value.id == 'typing' and
+                    name_node.attr == 'Literal'):
+                    is_literal = True
+            elif isinstance(node.value, ast.Name):
+                # Literal (from typing import Literal)
+                if node.value.id == 'Literal':
+                    is_literal = True
+
+            # Pass suppress_xrefs=True to unparse if this is a Literal subscript
+            slice_nodes = unparse(node.slice, suppress_xrefs=is_literal)
+            result.extend(slice_nodes)
             result.append(addnodes.desc_sig_punctuation('', ']'))
             return result
         elif isinstance(node, ast.Tuple):
             if node.elts:
                 result = []
                 for elem in node.elts:
-                    result.extend(unparse(elem))
+                    result.extend(unparse(elem, suppress_xrefs))
                     result.append(addnodes.desc_sig_punctuation('', ', '))
                 result.pop()
             else:
@@ -167,7 +195,11 @@ def _parse_annotation(annotation: str, env: BuildEnvironment = None) -> List[Nod
                 if isinstance(node, ast.Ellipsis):
                     return [addnodes.desc_sig_punctuation('', "...")]
                 elif isinstance(node, ast.NameConstant):
-                    return [nodes.Text(node.value)]
+                    text_node = nodes.Text(node.value)
+                    if suppress_xrefs:
+                        text_node.parent = nodes.Element()
+                        text_node.parent['_suppress_xref'] = True
+                    return [text_node]
 
             raise SyntaxError  # unsupported syntax
 
@@ -180,7 +212,11 @@ def _parse_annotation(annotation: str, env: BuildEnvironment = None) -> List[Nod
         result = unparse(tree)
         for i, node in enumerate(result):
             if isinstance(node, nodes.Text) and node.strip():
-                result[i] = type_to_xref(str(node), env)
+                # Skip creating cross-references for Literal values
+                if not (hasattr(node, 'parent') and
+                        node.parent is not None and
+                        node.parent.get('_suppress_xref', False)):
+                    result[i] = type_to_xref(str(node), env)
         return result
     except SyntaxError:
         return [type_to_xref(annotation, env)]

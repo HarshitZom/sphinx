@@ -341,6 +341,37 @@ def test_parse_annotation(app):
     assert_node(doctree, ([pending_xref, "None"],))
     assert_node(doctree[0], pending_xref, refdomain="py", reftype="obj", reftarget="None")
 
+    # Literal types should not create cross-references for their values
+    doctree = _parse_annotation("Literal[True]", app.env)
+    assert_node(doctree, ([pending_xref, "Literal"],
+                          [desc_sig_punctuation, "["],
+                          [nodes.Text, "True"],
+                          [desc_sig_punctuation, "]"]))
+
+    doctree = _parse_annotation("Literal[False]", app.env)
+    assert_node(doctree, ([pending_xref, "Literal"],
+                          [desc_sig_punctuation, "["],
+                          [nodes.Text, "False"],
+                          [desc_sig_punctuation, "]"]))
+
+    doctree = _parse_annotation("typing.Literal[True]", app.env)
+    assert_node(doctree, ([pending_xref, "typing.Literal"],
+                          [desc_sig_punctuation, "["],
+                          [nodes.Text, "True"],
+                          [desc_sig_punctuation, "]"]))
+
+    doctree = _parse_annotation("Literal['hello']", app.env)
+    assert_node(doctree, ([pending_xref, "Literal"],
+                          [desc_sig_punctuation, "["],
+                          [nodes.Text, "'hello'"],
+                          [desc_sig_punctuation, "]"]))
+
+    doctree = _parse_annotation("Literal[42]", app.env)
+    assert_node(doctree, ([pending_xref, "Literal"],
+                          [desc_sig_punctuation, "["],
+                          [nodes.Text, "42"],
+                          [desc_sig_punctuation, "]"]))
+
 
 def test_pyfunction_signature(app):
     text = ".. py:function:: hello(name: str) -> str"
